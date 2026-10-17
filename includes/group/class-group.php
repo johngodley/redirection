@@ -280,8 +280,6 @@ class Group {
 			Module::flush_by_module( $this->module_id );
 		}
 
-		do_action( 'redirection_group_updated', intval( $this->id ) );
-
 		return true;
 	}
 

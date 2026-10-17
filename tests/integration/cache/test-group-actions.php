@@ -37,12 +37,12 @@ class GroupActionsTest extends WP_UnitTestCase {
 		return Red_Group::create( 'Cache test group', 1 );
 	}
 
-	public function testUpdateFiresAction() {
+	public function testUpdateDoesNotFireAction() {
 		$group = $this->make_group();
 
 		$group->update( [ 'name' => 'Renamed', 'moduleId' => 1 ] );
 
-		$this->assertSame( [ [ 'updated', $group->get_id() ] ], $this->fired );
+		$this->assertSame( [], $this->fired );
 	}
 
 	public function testDisableFiresUpdatedAction() {

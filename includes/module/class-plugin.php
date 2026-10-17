@@ -585,7 +585,7 @@ class Plugin extends Module {
 
 		return [
 			'Expires' => gmdate( 'D, d M Y H:i:s T', time() + $seconds ),
-			'Cache-Control' => 'max-age=' . $seconds . ', s-maxage=0',
+			'Cache-Control' => 'private, max-age=' . $seconds,
 		];
 	}
 
