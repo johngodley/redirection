@@ -225,6 +225,24 @@ and a line at the end';
 		$this->assertEquals( 'RewriteRule ^my-test\.php$ / [G]', trim( $lines[6] ) );
 	}
 
+	public function testErrorWithoutTarget() {
+		$htaccess = new Htaccess();
+		$item = new Red_Item(
+			(object) [
+				'match_type' => 'url',
+				'id' => 1,
+				'action_type' => 'error',
+				'url' => '/my-test',
+				'action_code' => 410,
+			]
+		);
+		$htaccess->add( $item );
+
+		$lines = $this->getOutput( $htaccess );
+
+		$this->assertEquals( 'RewriteRule ^my-test$ / [G]', trim( $lines[5] ) );
+	}
+
 	public function testRedirectUrlWithQuery() {
 		$htaccess = new Htaccess();
 		$item1 = new Red_Item(
