@@ -135,7 +135,7 @@ class HtaccessRuleBuilder {
 
 		$to = '';
 		$match_data = $item->get_match_data();
-		if ( $match_data !== null && $target_url !== '' ) {
+		if ( $match_data !== null && ( $target_url !== '' || $item->get_action_type() === 'error' ) ) {
 			$to = $this->target_builder->build( $item->get_action_type(), $target_url, $item->get_action_code(), $match_data );
 		}
 
