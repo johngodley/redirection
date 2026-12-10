@@ -117,6 +117,59 @@ class HtaccessRuleBuilderTest extends TestCase {
 		$this->assertEquals( 'RewriteRule ^test$ /target [R=301,L]', $lines[1] );
 	}
 
+	public function testBuildForErrorItemWithoutTargetReturnsGoneRule() {
+		$builder = new HtaccessRuleBuilder( new HtaccessEncoder(), new HtaccessTargetBuilder() );
+		$item = $this->get_item(
+			[
+				'match_type' => 'url',
+				'url' => '/my-test',
+				'action_type' => 'error',
+				'action_code' => 410,
+				'match_data' => [ 'source' => [] ],
+			],
+			new URL_Match( '' )
+		);
+
+		$lines = $builder->build_for_item( $item );
+
+		$this->assertEquals( [ 'RewriteRule ^my-test$ / [G]' ], $lines );
+	}
+
+	public function testBuildForRegexErrorItemWithoutTargetReturnsGoneRule() {
+		$builder = new HtaccessRuleBuilder( new HtaccessEncoder(), new HtaccessTargetBuilder() );
+		$item = $this->get_item(
+			[
+				'match_type' => 'url',
+				'url' => '^/my-test.*$',
+				'regex' => true,
+				'action_type' => 'error',
+				'action_code' => 410,
+				'match_data' => [ 'source' => [] ],
+			],
+			new URL_Match( '' )
+		);
+
+		$lines = $builder->build_for_item( $item );
+
+		$this->assertEquals( [ 'RewriteRule ^my-test.*$ / [G]' ], $lines );
+	}
+
+	public function testBuildForUrlItemWithoutTargetReturnsNoLines() {
+		$builder = new HtaccessRuleBuilder( new HtaccessEncoder(), new HtaccessTargetBuilder() );
+		$item = $this->get_item(
+			[
+				'match_type' => 'url',
+				'url' => '/my-test',
+				'action_type' => 'url',
+				'action_code' => 301,
+				'match_data' => [ 'source' => [] ],
+			],
+			new URL_Match( '' )
+		);
+
+		$this->assertSame( [], $builder->build_for_item( $item ) );
+	}
+
 	public function testBuildForDisabledItemReturnsNoLines() {
 		$builder = new HtaccessRuleBuilder( new HtaccessEncoder(), new HtaccessTargetBuilder() );
 		$item = $this->get_item(
