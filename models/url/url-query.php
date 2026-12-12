@@ -163,7 +163,7 @@ class Red_Url_Query {
 			)
 		);
 
-		$query = (string) preg_replace( '@%5B\d*%5D@', '[]', $query );  // Make these look like []
+		$query = (string) preg_replace( '@%5B(\d*)%5D@', '[$1]', $query );  // Make these look like [], preserving any index
 
 		foreach ( $query_array as $key => $value ) {
 			if ( $value === null ) {
@@ -294,8 +294,13 @@ class Red_Url_Query {
 
 			wp_parse_str( $part, $parse_str );
 
+			// The parameter name is the part before any array brackets, e.g.
+			// 'category' for 'category[0]'. Stripping the brackets instead
+			// would rename it to 'category0'.
+			$name_parts = preg_split( '/\[|%5B/i', str_replace( '+', ' ', $param[0] ) );
+
 			$params[] = [
-				'name' => str_replace( [ '[', ']', '%5B', '%5D' ], '', str_replace( '+', ' ', $param[0] ) ),
+				'name' => $name_parts[0],
 				'value' => isset( $param[1] ) ? str_replace( '+', ' ', $param[1] ) : null,
 				'parse_str' => implode( '', array_keys( $parse_str ) ),
 			];
