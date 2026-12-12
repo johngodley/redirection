@@ -136,6 +136,10 @@ class UrlQueryTest extends TestCase {
 		$this->assertEquals( '/?arrs1[]=1&arrs1[]=2&arrs1[]=3&arrs2[]=1&arrs2[]=2&arrs2[]=3', Red_Url_Query::add_to_target( '/', '/?arrs1[]=1&arrs1[]=2&arrs1[]=3&arrs2[]=1&arrs2[]=2&arrs2[]=3', new Red_Source_Flags( [ 'flag_query' => 'pass' ] ) ) );
 	}
 
+	public function testQueryPassArrayWithIndex() {
+		$this->assertEquals( '/resources/?category[0]=6&category[2]=7', Red_Url_Query::add_to_target( '/resources/', '/blog/?category[0]=6&category[2]=7', new Red_Source_Flags( [ 'flag_query' => 'pass' ] ) ) );
+	}
+
 	public function testQueryPassCase() {
 		$this->assertEquals( '/?this=THAt', Red_Url_Query::add_to_target( '/', '/?this=THAt', new Red_Source_Flags( [ 'flag_query' => 'pass', 'flag_case' => true ] ) ) );
 	}
