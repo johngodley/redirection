@@ -3,6 +3,9 @@
 namespace Redirection\Api\Route;
 
 use Redirection\Api\Filtered;
+use Redirection\Redirect\Redirect as RedirectItem;
+use Redirection\Request\Request;
+use Redirection\Url\Request as UrlRequest;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Server;
@@ -73,6 +76,27 @@ class Redirect extends Filtered {
 							'description' => 'Text to match',
 							'type' => 'string',
 							'required' => true,
+						],
+					],
+				],
+			]
+		);
+
+		// GET /redirect/match - Get redirects that match a URL
+		register_rest_route(
+			$api_namespace,
+			'/redirect/match',
+			[
+				[
+					'methods' => WP_REST_Server::READABLE,
+					'callback' => [ $this, 'route_match_url' ],
+					'permission_callback' => [ $this, 'permission_callback_manage' ],
+					'args' => [
+						'url' => [
+							'description' => 'URL to match. Either a full URL or a path, with any query parameters',
+							'type' => 'string',
+							'required' => true,
+							'minLength' => 1,
 						],
 					],
 				],
@@ -302,5 +326,48 @@ class Redirect extends Filtered {
 		}
 
 		return $results;
+	}
+
+	/**
+	 * Get all redirects with a source that matches a URL, in the order they are checked
+	 *
+	 * @param WP_REST_Request<array<string, mixed>> $request The request.
+	 * @return RedirectListResponse
+	 */
+	public function route_match_url( WP_REST_Request $request ) {
+		$params = $request->get_params();
+		$url = new UrlRequest( $this->get_relative_url( $params['url'] ) );
+		$items = [];
+
+		// The same URLs are ignored on the front end
+		if ( $url->is_valid() && ! $url->is_protected_url() ) {
+			// The cache may only contain the redirect that was last performed, and we want everything
+			foreach ( RedirectItem::get_for_url( $url->get_decoded_url(), false ) as $redirect ) {
+				if ( $redirect->is_url_match( $url->get_decoded_url() ) ) {
+					$items[] = $redirect->to_json();
+				}
+			}
+		}
+
+		return [
+			'items' => $items,
+			'total' => count( $items ),
+		];
+	}
+
+	/**
+	 * Convert a URL to the path and query that would be seen in a front end request
+	 *
+	 * @param string $url Full URL, or path.
+	 * @return string
+	 */
+	private function get_relative_url( $url ) {
+		$url = Request::sanitize_url( $url );
+
+		// Remove the domain, and then any fragment, which a browser never sends
+		$url = (string) preg_replace( '@^https?://[^/?#]*@i', '', $url );
+		$url = (string) preg_replace( '@#.*$@s', '', $url );
+
+		return substr( $url, 0, 1 ) === '/' ? $url : '/' . $url;
 	}
 }
