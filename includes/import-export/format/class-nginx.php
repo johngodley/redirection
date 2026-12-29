@@ -2,6 +2,8 @@
 
 namespace Redirection\ImportExport\Format;
 
+use Redirection\Compare\Agent;
+use Redirection\Compare\Referrer;
 use Redirection\ImportExport\FormatHandler;
 use Redirection\ImportExport\ImportRedirect;
 
@@ -144,21 +146,22 @@ class Nginx extends FormatHandler {
 		$lines = [];
 		/** @var SourceMatchOptions|null $source */
 		$source = isset( $match_data['source'] ) && is_array( $match_data['source'] ) ? $match_data['source'] : null;
+		$regex = $item->source_flags !== null && $item->source_flags->is_regex();
 
 		$match = $item->match;
-		if ( ! ( $match instanceof \Agent_Match ) ) {
+		if ( ! ( $match instanceof Agent ) ) {
 			return '';
 		}
 
 		if ( $match->url_from !== '' ) {
-			$lines[] = 'if ( $http_user_agent ~* ^' . $match->agent . '$ ) {';
-			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_from, $source );
+			$lines[] = 'if ( $http_user_agent ~* ' . $this->get_condition_pattern( $match->agent, $match->regex ) . ' ) {';
+			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_from, $source, $regex );
 			$lines[] = '    }';
 		}
 
 		if ( $match->url_notfrom !== '' ) {
-			$lines[] = 'if ( $http_user_agent !~* ^' . $match->agent . '$ ) {';
-			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_notfrom, $source );
+			$lines[] = 'if ( $http_user_agent !~* ' . $this->get_condition_pattern( $match->agent, $match->regex ) . ' ) {';
+			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_notfrom, $source, $regex );
 			$lines[] = '    }';
 		}
 
@@ -174,21 +177,22 @@ class Nginx extends FormatHandler {
 		$lines = [];
 		/** @var SourceMatchOptions|null $source */
 		$source = isset( $match_data['source'] ) && is_array( $match_data['source'] ) ? $match_data['source'] : null;
+		$regex = $item->source_flags !== null && $item->source_flags->is_regex();
 
 		$match = $item->match;
-		if ( ! ( $match instanceof \Referrer_Match ) ) {
+		if ( ! ( $match instanceof Referrer ) ) {
 			return '';
 		}
 
 		if ( $match->url_from !== '' ) {
-			$lines[] = 'if ( $http_referer ~* ^' . $match->referrer . '$ ) {';
-			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_from, $source );
+			$lines[] = 'if ( $http_referer ~* ' . $this->get_condition_pattern( $match->referrer, $match->regex ) . ' ) {';
+			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_from, $source, $regex );
 			$lines[] = '    }';
 		}
 
 		if ( $match->url_notfrom !== '' ) {
-			$lines[] = 'if ( $http_referer !~* ^' . $match->referrer . '$ ) {';
-			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_notfrom, $source );
+			$lines[] = 'if ( $http_referer !~* ' . $this->get_condition_pattern( $match->referrer, $match->regex ) . ' ) {';
+			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_notfrom, $source, $regex );
 			$lines[] = '    }';
 		}
 
@@ -204,23 +208,72 @@ class Nginx extends FormatHandler {
 	 * @return string
 	 */
 	private function get_redirect( $line, $target, $code, $source, $regex = false ) {
-		$line = ltrim( $line, '^' );
-		$line = rtrim( $line, '$' );
-
-		$source_url = new \Red_Url_Encode( $line, $regex );
 		$target_url = new \Red_Url_Encode( $target );
-
-		$from = $source_url->get_as_source();
-		$from = ltrim( $from, '^' );
-		$from = rtrim( $from, '$' );
+		$from = '^' . $this->get_source_pattern( $line, $regex ) . '$';
 
 		if ( isset( $source['flag_case'] ) && $source['flag_case'] ) {
-			$from = '(?i)^' . $from;
-		} else {
-			$from = '^' . $from;
+			$from = '(?i)' . $from;
 		}
 
-		return 'rewrite ' . $from . '$ ' . $target_url->get_as_target() . ' ' . $code . ';';
+		return 'rewrite ' . $this->quote_pattern( $from ) . ' ' . $target_url->get_as_target() . ' ' . $code . ';';
+	}
+
+	/**
+	 * Convert a source URL into an nginx regex pattern, without the ^ and $ anchors.
+	 *
+	 * A regex source is already a PCRE pattern that matches against the path, as nginx does, so it is used as-is. URL encoding
+	 * it would break the regex (`\.` becomes `%5C.`, `(?!` becomes `(?%21`) and remove the leading slash.
+	 *
+	 * @param string $line Source URL.
+	 * @param bool $regex Is the source a regex?
+	 * @return string
+	 */
+	private function get_source_pattern( $line, $regex ) {
+		$line = ltrim( $line, '^' );
+
+		if ( $regex ) {
+			// Remove the end anchor, but keep an escaped (literal) dollar
+			$line = (string) preg_replace( '/(?<!\\\\)((?:\\\\\\\\)*)\$+\z/', '$1', $line );
+			// Remove anything after a newline, and any control characters
+			$line = (string) preg_replace( "/[\r\n\t].*?$/s", '', $line );
+			return (string) preg_replace( '/[^\PC\s]/u', '', $line );
+		}
+
+		$source_url = new \Red_Url_Encode( rtrim( $line, '$' ) );
+		return $source_url->get_as_source();
+	}
+
+	/**
+	 * Convert an agent or referrer value into an nginx regex pattern.
+	 *
+	 * A regex is unanchored, as it is when matched by the plugin. Anything else must match the whole value literally.
+	 *
+	 * @param string $value Agent or referrer.
+	 * @param bool $regex Is the value a regex?
+	 * @return string
+	 */
+	private function get_condition_pattern( $value, $regex ) {
+		return $this->quote_pattern( $regex ? $value : '^' . preg_quote( $value ) . '$' );
+	}
+
+	/**
+	 * Make a regex pattern safe to use as an nginx config token.
+	 *
+	 * nginx's config parser treats `\\`, `\"`, `\'`, `\t`, `\r`, and `\n` as escapes in any token, so a backslash before one
+	 * of those is doubled, as is a trailing backslash, which would otherwise escape the end of the token. A pattern that is
+	 * empty, starts with `#`, or contains whitespace, `;`, `{`, `}`, or a quote must be quoted.
+	 *
+	 * @param string $pattern Regex pattern.
+	 * @return string
+	 */
+	private function quote_pattern( $pattern ) {
+		$pattern = (string) preg_replace( '/\\\\(?=[\\\\"\'trn]|\z)/', '\\\\\\\\', $pattern );
+
+		if ( preg_match( '/^#|^\z|[\s;{}"\']/', $pattern ) === 1 ) {
+			return '"' . str_replace( '"', '\\"', $pattern ) . '"';
+		}
+
+		return $pattern;
 	}
 
 	/**
@@ -228,14 +281,15 @@ class Nginx extends FormatHandler {
 	 * @param string $line
 	 * @param string $target
 	 * @param SourceMatchOptions|null $source
+	 * @param bool $regex
 	 * @return string
 	 */
-	private function get_conditional_action( $item, $line, $target, $source ) {
+	private function get_conditional_action( $item, $line, $target, $source, $regex ) {
 		if ( $item->get_action_type() === 'error' ) {
 			return $this->get_error_return( $item->get_action_code() );
 		}
 
-		return $this->get_redirect( $line, $target, $this->get_redirect_code( $item ), $source );
+		return $this->get_redirect( $line, $target, $this->get_redirect_code( $item ), $source, $regex );
 	}
 
 	/**
@@ -263,19 +317,12 @@ class Nginx extends FormatHandler {
 	 * @return string
 	 */
 	private function get_location_line( $line, $source, $regex = false ) {
-		if ( $regex || ( isset( $source['flag_case'] ) && $source['flag_case'] ) ) {
-			if ( ! $regex ) {
-				$line = ltrim( $line, '^' );
-				$line = rtrim( $line, '$' );
-			}
+		$is_case = isset( $source['flag_case'] ) && $source['flag_case'];
 
-			$source_url = new \Red_Url_Encode( $line, $regex );
-			$from = $source_url->get_as_source();
-			$from = ltrim( $from, '^' );
-			$from = rtrim( $from, '$' );
-			$from = (string) preg_replace( '/^%5E/', '', $from );
+		if ( $regex || $is_case ) {
+			$from = '^' . $this->get_source_pattern( $line, $regex ) . '$';
 
-			return 'location ' . ( isset( $source['flag_case'] ) && $source['flag_case'] ? '~* ' : '~ ' ) . '^' . $from . '$';
+			return 'location ' . ( $is_case ? '~* ' : '~ ' ) . $this->quote_pattern( $from );
 		}
 
 		$source_url = new \Red_Url_Encode( $line );
