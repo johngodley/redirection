@@ -421,7 +421,7 @@ abstract class Compare {
 			return $transformed;
 		}
 
-		$path = (string) substr( $transformed, strlen( $host ) );
+		$path = substr( $transformed, strlen( $host ) );
 
 		return $this->join_host( $host, $path, $path );
 	}

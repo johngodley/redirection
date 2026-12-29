@@ -9,6 +9,7 @@ require_once PLUGIN_PATH . '/includes/import-export/class-htaccess-target-builde
 require_once PLUGIN_PATH . '/includes/import-export/class-htaccess-rule-builder.php';
 require_once PLUGIN_PATH . '/includes/import-export/class-htaccess.php';
 require_once PLUGIN_PATH . '/includes/import-export/format/class-apache.php';
+require_once PLUGIN_PATH . '/includes/core/class-target-host.php';
 require_once PLUGIN_PATH . '/includes/import-export/class-import-group.php';
 require_once PLUGIN_PATH . '/includes/import-export/class-import-redirect.php';
 
@@ -61,7 +62,10 @@ class ApacheFormatTest extends TestCase {
 		$this->assertEquals( '/a b', $item['action_data']['url'] );
 	}
 
-	public function testSplitRuleImportsAsOneRedirect() {
+	/**
+	 * The source and target of each redirect saved by an import.
+	 */
+	private function import( array $lines ) {
 		$saved = [];
 		$redirect = $this->getMockBuilder( ImportRedirect::class )->disableOriginalConstructor()->getMock();
 		$redirect->method( 'save' )->willReturnCallback(
@@ -70,12 +74,34 @@ class ApacheFormatTest extends TestCase {
 				return true;
 			}
 		);
-
 		$group = $this->getMockBuilder( ImportGroup::class )->disableOriginalConstructor()->getMock();
 
-		( new Apache() )->load_from_string( $group, $redirect, "RewriteRule (?=^old(.*)\$)(*COMMIT)(?(1)(?:(?=(?s:.*)\\z\\1)|(?s:.*?)(?=/)\\1)) https://example.test\$1 [R=301,L]\nRewriteRule ^old(.*)\$ https://example.test/\$1 [R=301,L]", false );
+		( new Apache() )->load_from_string( $group, $redirect, implode( "\n", $lines ), false );
 
-		$this->assertSame( [ [ '^/old(.*)$', 'https://example.test$1' ] ], $saved );
+		return $saved;
+	}
+
+	private const PATH_RULE = 'RewriteRule (?=^old(.*)$)(*COMMIT)(?(1)(?:(?=(?s:.*)\z\1)|(?s:.*?)(?=/)\1)) https://example.test$1 [R=301,L]';
+
+	public function testSplitRuleImportsAsOneRedirect() {
+		$condition = 'RewriteCond %{HTTP_HOST} ^example\.test$ [NC]';
+
+		$this->assertSame(
+			[ [ '^/old(.*)$', 'https://example.test$1' ] ],
+			$this->import( [ $condition, self::PATH_RULE, $condition, 'RewriteRule ^old(.*)$ https://example.test/$1 [R=301,L]' ] )
+		);
+	}
+
+	public function testOtherRuleWithSameSourceIsImported() {
+		$rules = [
+			'another target' => [ 'RewriteRule ^old(.*)$ /other [R=301,L]' ],
+			'other flags' => [ 'RewriteRule ^old(.*)$ https://example.test/$1 [R=302,L]' ],
+			'not the next rule' => [ 'RewriteRule ^new$ /new [R=301,L]', 'RewriteRule ^old(.*)$ https://example.test/$1 [R=301,L]' ],
+		];
+
+		foreach ( $rules as $name => $following ) {
+			$this->assertCount( count( $following ) + 1, $this->import( array_merge( [ self::PATH_RULE ], $following ) ), $name );
+		}
 	}
 
 	public function testRewriteRuleWithoutExplicitCodeDefaultsTo302() {

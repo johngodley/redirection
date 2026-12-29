@@ -2,6 +2,7 @@
 
 namespace Redirection\ImportExport\Format;
 
+use Redirection\Core\TargetHost;
 use Redirection\ImportExport\FormatHandler;
 use Redirection\ImportExport\FileReader;
 use Redirection\ImportExport\Htaccess;
@@ -105,26 +106,41 @@ class Apache extends FormatHandler {
 	 * An export can have a path only rule before a regex rule. Import the two as one redirect, with the original source and
 	 * the path only rule's target, which is as it was written.
 	 *
+	 * The second rule is only dropped if it is the one the export writes: the next rule, ignoring its conditions, with the
+	 * original source, and the same target and flags with a `/` after the host.
+	 *
 	 * @param array<string> $lines Apache config lines.
 	 * @return array<string>
 	 */
 	private function merge_path_rules( array $lines ) {
 		$result = [];
-		$source = null;
+		$pair = null;
 
 		foreach ( $lines as $line ) {
-			if ( preg_match( '@^(\s*RewriteRule\s+)\(\?=(\S+)\)\(\*COMMIT\)\S*(\s.*)$@i', $line, $matches ) === 1 ) {
-				$source = $matches[2];
-				$result[] = $matches[1] . $source . $matches[3];
+			if ( preg_match( '@^\s*RewriteCond\s@i', $line ) === 1 ) {
+				$result[] = $line;
 				continue;
 			}
 
-			if ( $source !== null && preg_match( '@^\s*RewriteRule\s+(\S+)@i', $line, $matches ) === 1 ) {
-				$is_pair = $matches[1] === $source;
-				$source = null;
+			$expected = $pair;
+			$pair = null;
 
-				if ( $is_pair ) {
+			if ( preg_match( '@^\s*RewriteRule\s+(\S+)\s+(.*?)\s*$@i', $line, $matches ) === 1 ) {
+				$source = $matches[1];
+				$target = str_replace( '\%', '%', $matches[2] );
+
+				if ( $expected === [ $source, $target ] ) {
 					continue;
+				}
+
+				if ( preg_match( '@^\(\?=(.+)\)\(\*COMMIT\)@', $source, $wrapped ) === 1 ) {
+					$end = TargetHost::find_end( $target );
+
+					if ( $end !== null ) {
+						$pair = [ $wrapped[1], substr_replace( $target, '/', $end, 0 ) ];
+					}
+
+					$line = sprintf( 'RewriteRule %s %s', $wrapped[1], $matches[2] );
 				}
 			}
 

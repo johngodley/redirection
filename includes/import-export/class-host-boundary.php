@@ -34,7 +34,7 @@ class HostBoundary {
 		$rules = [];
 
 		if ( preg_match( '@\G\$([1-9])@', $to, $matches, 0, $end ) === 1 ) {
-			$path_only = self::require_path( $from, (int) $matches[1], (string) substr( $to, $end + 2 ) );
+			$path_only = self::require_path( $from, (int) $matches[1], substr( $to, $end + 2 ) );
 
 			if ( $path_only !== null ) {
 				$rules[] = [ $path_only, $to ];
@@ -68,7 +68,7 @@ class HostBoundary {
 		}
 
 		$rules = [];
-		$path_only = self::require_path( $from, (int) $matches[2], (string) substr( $to, 2 ) );
+		$path_only = self::require_path( $from, (int) $matches[2], substr( $to, 2 ) );
 
 		if ( $path_only !== null ) {
 			$rules[] = [ $path_only, '/.' . $to ];
