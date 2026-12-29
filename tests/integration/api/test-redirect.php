@@ -30,6 +30,15 @@ class RedirectionApiRedirectTest extends Redirection_Api_Test {
 		$this->setNonce();
 	}
 
+	private function createMatch( array $details ) {
+		return Red_Item::create( array_merge( [
+			'group_id' => $this->group->get_id(),
+			'match_type' => 'url',
+			'action_type' => 'url',
+			'action_data' => [ 'url' => '/target' ],
+		], $details ) );
+	}
+
 	private function isAthenB( $result ) {
 		$this->assertEquals( '/test1', $result->data['items'][0]['url'] );
 		$this->assertEquals( '/test2', $result->data['items'][1]['url'] );
@@ -46,6 +55,7 @@ class RedirectionApiRedirectTest extends Redirection_Api_Test {
 			[ 'redirect', 'POST', [] ],
 			[ 'redirect/1', 'POST', [] ],
 			[ 'redirect/post', 'GET', [ 'text' => 'test' ] ],
+			[ 'redirect/match', 'GET', [ 'url' => '/test' ] ],
 			[ 'bulk/redirect/delete', 'POST', [ 'items' => '1' ] ],
 			[ 'bulk/redirect/enable', 'POST', [ 'items' => '1' ] ],
 			[ 'bulk/redirect/disable', 'POST', [ 'items' => '1' ] ],
@@ -66,6 +76,7 @@ class RedirectionApiRedirectTest extends Redirection_Api_Test {
 			Redirection_Capabilities::CAP_REDIRECT_MANAGE => [
 				[ 'redirect', 'GET' ],
 				[ 'redirect/post', 'GET' ],
+				[ 'redirect/match', 'GET' ],
 			],
 			Redirection_Capabilities::CAP_REDIRECT_DELETE => [ [ 'bulk/redirect/delete', 'POST' ] ],
 			Redirection_Capabilities::CAP_REDIRECT_ADD => [
@@ -300,5 +311,148 @@ class RedirectionApiRedirectTest extends Redirection_Api_Test {
 
 		$result = $this->callApi( 'redirect', array( 'group_id' => $this->group->get_id(), 'url' => 'yes', 'id' => 0, 'match_type' => 'url', 'action_type' => 'url' ), 'POST' );
 		$this->assertEquals( 3, count( $result->data['items'] ) );
+	}
+
+	public function testMatchBadUrl() {
+		$this->createAB( 0 );
+
+		$result = $this->callApi( 'redirect/match' );
+		$this->assertEquals( 'rest_missing_callback_param', $result->data['code'] );
+
+		$result = $this->callApi( 'redirect/match', [ 'url' => '' ] );
+		$this->assertEquals( 'rest_invalid_param', $result->data['code'] );
+
+		$result = $this->callApi( 'redirect/match', [ 'url' => [ '/test' ] ] );
+		$this->assertEquals( 'rest_invalid_param', $result->data['code'] );
+	}
+
+	public function testMatchNone() {
+		$this->createAB( 0 );
+		$this->createMatch( [ 'url' => '/other' ] );
+
+		$result = $this->callApi( 'redirect/match', [ 'url' => '/test' ] );
+		$this->assertEquals( 200, $result->status );
+		$this->assertSame( [], $result->data['items'] );
+		$this->assertSame( 0, $result->data['total'] );
+	}
+
+	public function testMatchOrder() {
+		$this->createAB( 0 );
+		$this->createMatch( [ 'url' => '/test', 'position' => 5 ] );
+		$this->createMatch( [ 'url' => '^/te.*', 'regex' => true, 'position' => 1 ] );
+		$this->createMatch( [ 'url' => '^/nope', 'regex' => true, 'position' => 2 ] );
+		$this->createMatch( [ 'url' => '/test', 'status' => 'disabled', 'position' => 3 ] );
+
+		$result = $this->callApi( 'redirect/match', [ 'url' => '/test' ] );
+		$this->assertSame( [ '^/te.*', '/test' ], array_column( $result->data['items'], 'url' ) );
+		$this->assertSame( 2, $result->data['total'] );
+	}
+
+	public function testMatchFullUrl() {
+		$this->createAB( 0 );
+		$this->createMatch( [ 'url' => '^/test$', 'regex' => true ] );
+
+		$result = $this->callApi( 'redirect/match', [ 'url' => 'https://example.com/test#section' ] );
+		$this->assertCount( 1, $result->data['items'] );
+	}
+
+	public function testMatchQuery() {
+		$this->createAB( 0 );
+		$this->createMatch( [ 'url' => '/test', 'position' => 1, 'match_data' => [ 'source' => [ 'flag_query' => 'exact' ] ] ] );
+		$ignore = $this->createMatch( [ 'url' => '/test', 'position' => 2, 'match_data' => [ 'source' => [ 'flag_query' => 'ignore' ] ] ] );
+
+		$result = $this->callApi( 'redirect/match', [ 'url' => '/test?a=1' ] );
+		$this->assertSame( [ $ignore->get_id() ], array_column( $result->data['items'], 'id' ) );
+	}
+
+	public function testMatchEncoded() {
+		$this->createAB( 0 );
+		$this->createMatch( [ 'url' => "/caf\u{e9}" ] );
+		// A regular expression only matches if the requested URL is decoded
+		$this->createMatch( [ 'url' => "^/caf\u{e9}$", 'regex' => true ] );
+
+		$result = $this->callApi( 'redirect/match', [ 'url' => '/caf%C3%A9' ] );
+		$this->assertCount( 2, $result->data['items'] );
+	}
+
+	public function testMatchRequestUrlFilter() {
+		$this->createAB( 0 );
+		$this->createMatch( [ 'url' => '/test' ] );
+		add_filter(
+			'redirection_request_url',
+			static function ( $url ) {
+				return preg_replace( '@^/blog@', '', $url );
+			}
+		);
+
+		$result = $this->callApi( 'redirect/match', [ 'url' => 'https://example.com/blog/test' ] );
+		$this->assertCount( 1, $result->data['items'] );
+	}
+
+	public function testMatchWhitespace() {
+		$this->createAB( 0 );
+		$this->createMatch( [ 'url' => '/' ] );
+		$this->createMatch( [ 'url' => '/test' ] );
+
+		foreach ( [ "\n/test", ' https://example.com/test', 'https://example.com/test ' ] as $url ) {
+			$result = $this->callApi( 'redirect/match', [ 'url' => $url ] );
+			$this->assertSame( [ '/test' ], array_column( $result->data['items'], 'url' ), wp_json_encode( $url ) );
+		}
+	}
+
+	public function testMatchIgnoresConditions() {
+		$this->createAB( 0 );
+		// The caller does not have this IP, so the condition would fail
+		$this->createMatch( [ 'url' => '/test', 'match_type' => 'ip', 'action_data' => [ 'ip' => [ '192.0.2.1' ], 'url_from' => '/out' ] ] );
+
+		$result = $this->callApi( 'redirect/match', [ 'url' => '/test' ] );
+		$this->assertCount( 1, $result->data['items'] );
+		$this->assertEquals( 'ip', $result->data['items'][0]['match_type'] );
+	}
+
+	public function testMatchProtected() {
+		$this->createAB( 0 );
+		$this->createMatch( [ 'url' => '.*', 'regex' => true ] );
+
+		$result = $this->callApi( 'redirect/match', [ 'url' => red_get_rest_api() . 'redirection/v1' ] );
+		$this->assertCount( 0, $result->data['items'] );
+	}
+
+	public function testMatchNoSideEffects() {
+		$this->createAB( 0 );
+		$redirect = $this->createMatch( [ 'url' => '/test' ] );
+		$action = new MockAction();
+
+		// The last two of these write to the redirect cache
+		foreach ( [ 'redirection_visit', 'redirection_first', 'redirection_matched', 'redirection_last' ] as $hook ) {
+			add_action( $hook, [ $action, 'action' ] );
+		}
+
+		$result = $this->callApi( 'redirect/match', [ 'url' => '/test' ] );
+
+		$this->assertCount( 1, $result->data['items'] );
+		$this->assertSame( 0, $action->get_call_count() );
+		$this->assertEquals( 0, Red_Item::get_by_id( $redirect->get_id() )->get_hits() );
+	}
+
+	public function testMatchIgnoresCache() {
+		$this->createAB( 0 );
+		$first = $this->createMatch( [ 'url' => '/test', 'position' => 1, 'hits' => 7 ] );
+		$second = $this->createMatch( [ 'url' => '^/test', 'regex' => true, 'position' => 2 ] );
+
+		red_set_options( [ 'cache_key' => 1 ] );
+		$cache = Redirect_Cache::init();
+		$cache->reset();
+
+		// The cache will only contain the first redirect, as if it had been performed
+		$this->assertTrue( $cache->set( '/test', $first, [ $first, $second ] ) );
+
+		$result = $this->callApi( 'redirect/match', [ 'url' => '/test' ] );
+
+		red_set_options( [ 'cache_key' => 0 ] );
+		$cache->reset();
+
+		$this->assertSame( [ $first->get_id(), $second->get_id() ], array_column( $result->data['items'], 'id' ) );
+		$this->assertEquals( 7, $result->data['items'][0]['hits'] );
 	}
 }

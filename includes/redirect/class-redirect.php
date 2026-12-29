@@ -411,14 +411,15 @@ class Redirect {
 	 * Get a list of redirects that match a URL. This is a helper function that calls the appropriate method for the current database version.
 	 *
 	 * @param string $url URL to match.
+	 * @param bool $use_cache Use the redirect cache. This may only contain the redirect that was last performed, and not everything that matches.
 	 * @return Redirect[]
 	 */
-	public static function get_for_url( $url ) {
+	public static function get_for_url( $url, $use_cache = true ) {
 		$status = new DatabaseStatus();
 
 		// deprecate
 		if ( $status->does_support( '4.0' ) ) {
-			return self::get_for_matched_url( $url );
+			return self::get_for_matched_url( $url, $use_cache );
 		}
 
 		return self::get_old_url( $url );
@@ -428,14 +429,14 @@ class Redirect {
 	 * Get a redirect that matches a URL
 	 *
 	 * @param string $url URL to match.
+	 * @param bool $use_cache Use the redirect cache. This may only contain the redirect that was last performed, and not everything that matches.
 	 * @return Redirect[]
 	 */
-	public static function get_for_matched_url( $url ) {
+	public static function get_for_matched_url( $url, $use_cache = true ) {
 		global $wpdb;
 
 		// Anything in the cache?
-		$cache = Cache::init();
-		$rows = $cache->get( $url );
+		$rows = $use_cache ? Cache::init()->get( $url ) : false;
 
 		$url = new Matcher( $url );
 		$url_without = $url->get_url();
@@ -711,6 +712,22 @@ class Redirect {
 		}
 
 		return new WP_Error( 'redirect_create_failed', 'Unable to update redirect' );
+	}
+
+	/**
+	 * Does the source of this redirect match the URL? This has no side effects, and doesn't check any other condition, such as login status or IP.
+	 *
+	 * @param string $requested_url The URL being requested (decoded).
+	 * @return boolean
+	 */
+	public function is_url_match( $requested_url ) {
+		if ( ! $this->is_enabled() || $this->match === null || $this->source_flags === null || $this->action === null ) {
+			return false;
+		}
+
+		$url = new Url( $this->url );
+
+		return $url->is_match( $requested_url, $this->source_flags );
 	}
 
 	/**
