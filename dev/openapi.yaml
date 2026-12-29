@@ -129,6 +129,37 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundError'
 
+  /redirection/v1/redirect/match:
+    get:
+      tags: [Redirect]
+      summary: Find redirects that match a URL
+      description: |
+        Get all enabled redirects with a source that matches a URL, using the same URL matching as a page load. Results are in the order they are checked (position, then ID) and are not paged.
+
+        Only the URL is matched. Other conditions, such as login status, IP, or referrer, are not checked, and the target is not resolved. The request does not record hits or logs.
+      parameters:
+        - name: url
+          in: query
+          required: true
+          description: URL to match. Either a full URL or a path, with any query parameters. The domain and fragment are ignored.
+          schema:
+            type: string
+            minLength: 1
+          example: /old-page?a=1
+      responses:
+        '200':
+          description: Matching redirects. The list is empty if nothing matches.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RedirectListResponse'
+        '400':
+          $ref: '#/components/responses/MissingParamError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
   /redirection/v1/bulk/redirect/{bulk}:
     post:
       tags: [Redirect]
