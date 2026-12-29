@@ -334,11 +334,13 @@ class Import extends BaseRoute {
 			$options['duplicate_mode'] = 'update';
 		}
 
-		if ( ! isset( $file_params['file'] ) || ! is_uploaded_file( $file_params['file']['tmp_name'] ) ) {
+		$upload = isset( $file_params['file'] ) ? $file_params['file'] : null;
+
+		// A multiple file upload (`file[]`) has arrays for each value
+		if ( $upload === null || ! is_string( $upload['tmp_name'] ) || ! is_uploaded_file( $upload['tmp_name'] ) ) {
 			return $this->add_error_details( new WP_Error( 'redirect_import_invalid_file', 'Invalid file upload' ), __LINE__ );
 		}
 
-		$upload = $file_params['file'];
 		$parts = pathinfo( $upload['name'] );
 		$extension = isset( $parts['extension'] ) ? strtolower( $parts['extension'] ) : '';
 

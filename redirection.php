@@ -7,7 +7,7 @@ Version: 5.10.1
 Author: John Godley
 Text Domain: redirection
 Requires PHP: 7.4
-Requires at least: 6.7
+Requires at least: 6.8
 ============================================================================================================
 For full license details see license.txt
 ============================================================================================================
@@ -16,7 +16,7 @@ For full license details see license.txt
 define( 'REDIRECTION_DB_VERSION', '4.2' );     // DB schema version. Only change if DB needs changing
 define( 'REDIRECTION_FILE', __FILE__ );
 define( 'REDIRECTION_VERSION', '5.10.1' );
-define( 'REDIRECTION_MIN_WP', '6.6' );
+define( 'REDIRECTION_MIN_WP', '6.8' );
 
 if ( ! defined( 'REDIRECTION_FLYING_SOLO' ) ) {
 	define( 'REDIRECTION_FLYING_SOLO', apply_filters( 'redirection_flying_solo', true ) );

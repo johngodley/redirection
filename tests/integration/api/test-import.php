@@ -209,6 +209,27 @@ class ImportImportCsvTest extends Redirection_Api_Test {
 		$this->assertEquals( 'rest_invalid_param', $result->data['code'] );
 	}
 
+	public function testImportFileRejectsMultipleFileUpload() {
+		$this->setNonce();
+
+		$request = new WP_REST_Request( 'POST', '/redirection/v1/import/file/1' );
+		$request->set_file_params(
+			[
+				'file' => [
+					'name' => [ 'redirects.csv' ],
+					'type' => [ 'text/csv' ],
+					'tmp_name' => [ '/tmp/redirects' ],
+					'error' => [ 0 ],
+					'size' => [ 1 ],
+				],
+			]
+		);
+
+		$result = rest_do_request( $request );
+		$this->assertEquals( 400, $result->status );
+		$this->assertEquals( 'redirect_import_invalid_file', $result->data['code'] );
+	}
+
 	public function testImportFileAcceptsFormatOverrides() {
 		$this->setNonce();
 

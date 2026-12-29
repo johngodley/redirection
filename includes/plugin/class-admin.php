@@ -589,7 +589,7 @@ class Admin {
 	 * @return void
 	 */
 	public function admin_menu() {
-		$hook = add_management_page( 'Redirection', 'Redirection', Capabilities::get_plugin_access(), basename( REDIRECTION_FILE ), [ $this, 'admin_screen' ] );
+		$hook = add_management_page( 'Redirection', 'Redirection', Capabilities::get_plugin_access(), 'redirection.php', [ $this, 'admin_screen' ] );
 		add_action( 'load-' . $hook, [ $this, 'redirection_head' ] );
 	}
 
