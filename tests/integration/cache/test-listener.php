@@ -79,6 +79,57 @@ class CacheListenerTest extends WP_UnitTestCase {
 		$this->assertContains( home_url( '/listener-new' ), $this->provider->purged_urls );
 	}
 
+	/**
+	 * @dataProvider matchFlagProvider
+	 */
+	public function testChangingARedirectMatchFlagQueuesAFullPurge( $flag, $before, $after ) {
+		$details = [
+			'url' => '/listener-flags',
+			'action_type' => 'url',
+			'match_type' => 'url',
+			'group_id' => $this->group->get_id(),
+			'match_data' => [ 'source' => [ $flag => $before ] ],
+		];
+		$redirect = Red_Item::create( $details );
+		Invalidator::init()->flush();
+		$this->assertFalse( $this->provider->purged_all );
+
+		$details['match_data'] = [ 'source' => [ $flag => $after ] ];
+		$redirect->update( $details );
+		Invalidator::init()->flush();
+
+		$this->assertTrue( $this->provider->purged_all );
+	}
+
+	public function matchFlagProvider() {
+		return [
+			'case on' => [ 'flag_case', false, true ],
+			'case off' => [ 'flag_case', true, false ],
+			'query' => [ 'flag_query', 'ignore', 'exact' ],
+		];
+	}
+
+	public function testChangingOnlyTheTargetDoesNotQueueAFullPurge() {
+		$details = [
+			'url' => '/listener-target',
+			'action_type' => 'url',
+			'action_data' => [ 'url' => '/before' ],
+			'match_type' => 'url',
+			'group_id' => $this->group->get_id(),
+			'match_data' => [ 'source' => [ 'flag_case' => true, 'flag_query' => 'ignore' ] ],
+		];
+		$redirect = Red_Item::create( $details );
+		Invalidator::init()->flush();
+		$this->provider->purged_urls = null;
+
+		$details['action_data'] = [ 'url' => '/after' ];
+		$redirect->update( $details );
+		Invalidator::init()->flush();
+
+		$this->assertFalse( $this->provider->purged_all );
+		$this->assertContains( home_url( '/listener-target' ), $this->provider->purged_urls );
+	}
+
 	public function testUpdatingARegexRedirectToStaticQueuesAFullPurge() {
 		$redirect = $this->make_redirect( '/listener-regex-.*' );
 		$redirect->update(

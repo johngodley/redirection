@@ -40,7 +40,8 @@ class Listener {
 	 */
 	public function redirect_updated( $id, $redirect, $previous = null ): void {
 		if ( $previous instanceof Redirect ) {
-			if ( $previous->is_dynamic() || $previous->is_regex() ) {
+			// Changing the match flags affects URLs that can't be listed, such as those with different case or query parameters
+			if ( $previous->is_dynamic() || $previous->is_regex() || $this->has_flags_changed( $previous, $redirect ) ) {
 				$this->full_purge();
 
 				return;
@@ -136,6 +137,21 @@ class Listener {
 		$this->bump_cache_key();
 
 		Invalidator::init()->queue_url( $redirect->get_url() );
+	}
+
+	/**
+	 * @param Redirect       $previous Previous redirect state.
+	 * @param Redirect|mixed $redirect The changed redirect.
+	 */
+	private function has_flags_changed( Redirect $previous, $redirect ): bool {
+		if ( ! $redirect instanceof Redirect ) {
+			return false;
+		}
+
+		$before = $previous->get_match_data();
+		$after = $redirect->get_match_data();
+
+		return ( $before['source'] ?? null ) !== ( $after['source'] ?? null );
 	}
 
 	private function full_purge(): void {
