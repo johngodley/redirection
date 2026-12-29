@@ -154,13 +154,13 @@ class Nginx extends FormatHandler {
 		}
 
 		if ( $match->url_from !== '' ) {
-			$lines[] = 'if ( $http_user_agent ~* ^' . $match->agent . '$ ) {';
+			$lines[] = 'if ( $http_user_agent ~* ' . $this->get_condition_pattern( $match->agent, $match->regex ) . ' ) {';
 			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_from, $source, $regex );
 			$lines[] = '    }';
 		}
 
 		if ( $match->url_notfrom !== '' ) {
-			$lines[] = 'if ( $http_user_agent !~* ^' . $match->agent . '$ ) {';
+			$lines[] = 'if ( $http_user_agent !~* ' . $this->get_condition_pattern( $match->agent, $match->regex ) . ' ) {';
 			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_notfrom, $source, $regex );
 			$lines[] = '    }';
 		}
@@ -185,13 +185,13 @@ class Nginx extends FormatHandler {
 		}
 
 		if ( $match->url_from !== '' ) {
-			$lines[] = 'if ( $http_referer ~* ^' . $match->referrer . '$ ) {';
+			$lines[] = 'if ( $http_referer ~* ' . $this->get_condition_pattern( $match->referrer, $match->regex ) . ' ) {';
 			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_from, $source, $regex );
 			$lines[] = '    }';
 		}
 
 		if ( $match->url_notfrom !== '' ) {
-			$lines[] = 'if ( $http_referer !~* ^' . $match->referrer . '$ ) {';
+			$lines[] = 'if ( $http_referer !~* ' . $this->get_condition_pattern( $match->referrer, $match->regex ) . ' ) {';
 			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_notfrom, $source, $regex );
 			$lines[] = '    }';
 		}
@@ -230,31 +230,46 @@ class Nginx extends FormatHandler {
 	 */
 	private function get_source_pattern( $line, $regex ) {
 		$line = ltrim( $line, '^' );
-		$line = rtrim( $line, '$' );
 
 		if ( $regex ) {
+			// Remove the end anchor, but keep an escaped (literal) dollar
+			$line = (string) preg_replace( '/(?<!\\\\)((?:\\\\\\\\)*)\$+\z/', '$1', $line );
 			// Remove anything after a newline, and any control characters
 			$line = (string) preg_replace( "/[\r\n\t].*?$/s", '', $line );
 			return (string) preg_replace( '/[^\PC\s]/u', '', $line );
 		}
 
-		$source_url = new \Red_Url_Encode( $line );
+		$source_url = new \Red_Url_Encode( rtrim( $line, '$' ) );
 		return $source_url->get_as_source();
+	}
+
+	/**
+	 * Convert an agent or referrer value into an nginx regex pattern.
+	 *
+	 * A regex is unanchored, as it is when matched by the plugin. Anything else must match the whole value literally.
+	 *
+	 * @param string $value Agent or referrer.
+	 * @param bool $regex Is the value a regex?
+	 * @return string
+	 */
+	private function get_condition_pattern( $value, $regex ) {
+		return $this->quote_pattern( $regex ? $value : '^' . preg_quote( $value ) . '$' );
 	}
 
 	/**
 	 * Make a regex pattern safe to use as an nginx config token.
 	 *
-	 * nginx's config parser treats `\\`, `\"`, and `\'` as escapes in any token, so a backslash before one of those is
-	 * doubled. A pattern containing whitespace, `;`, `{`, `}`, or a quote must be quoted.
+	 * nginx's config parser treats `\\`, `\"`, `\'`, `\t`, `\r`, and `\n` as escapes in any token, so a backslash before one
+	 * of those is doubled, as is a trailing backslash, which would otherwise escape the end of the token. A pattern that is
+	 * empty, starts with `#`, or contains whitespace, `;`, `{`, `}`, or a quote must be quoted.
 	 *
 	 * @param string $pattern Regex pattern.
 	 * @return string
 	 */
 	private function quote_pattern( $pattern ) {
-		$pattern = (string) preg_replace( '/\\\\(?=[\\\\"\'])/', '\\\\\\\\', $pattern );
+		$pattern = (string) preg_replace( '/\\\\(?=[\\\\"\'trn]|\z)/', '\\\\\\\\', $pattern );
 
-		if ( preg_match( '/[\s;{}"\']/', $pattern ) === 1 ) {
+		if ( preg_match( '/^#|^\z|[\s;{}"\']/', $pattern ) === 1 ) {
 			return '"' . str_replace( '"', '\\"', $pattern ) . '"';
 		}
 

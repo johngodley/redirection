@@ -136,6 +136,11 @@ class NginxTest extends WP_UnitTestCase {
 			'space is quoted' => [ '/a b', false, '"^/a b$"' ],
 			'double quote is escaped' => [ '/a"b', false, '"^/a\"b$"' ],
 			'literal backslash is escaped' => [ '/a\\\\b', false, '^/a\\\\\\b$' ],
+			'escaped dollar keeps end anchor' => [ '/price\$', false, '^/price\$$' ],
+			'escaped dollar with end anchor' => [ '^/price\$$', false, '^/price\$$' ],
+			'end anchor after literal backslash' => [ '^/a\\\\$', false, '^/a\\\\\\$' ],
+			'literal backslash before n' => [ '/x\\\\new', false, '^/x\\\\\\\\new$' ],
+			'tab escape' => [ '/x\\tb', false, '^/x\\\\tb$' ],
 		];
 	}
 
@@ -194,6 +199,43 @@ class NginxTest extends WP_UnitTestCase {
 
 		$this->assertEquals( 'if ( ' . $variable . ' ~* ^thing$ ) {', trim( $lines[5] ) );
 		$this->assertEquals( 'rewrite ^/a%28b%29\.php$ /from/ permanent;', trim( $lines[6] ) );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: bool, 2: string}>
+	 */
+	public function conditionValueProvider() {
+		return [
+			'literal user agent' => [ 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', false, '"^Mozilla/5\.0 \(Windows NT 10\.0; Win64; x64\)$"' ],
+			'literal url' => [ 'https://example.com/?a=b', false, '^https\://example\.com/\?a\=b$' ],
+			'literal cannot add directives' => [ 'x$ ) { return 403; } if ( $http_user_agent ~* ^y', false, '"^x\$ \) \{ return 403; \} if \( \$http_user_agent ~\* \^y$"' ],
+			'literal quote' => [ 'a"b', false, '"^a\"b$"' ],
+			'regex is unanchored' => [ 'Googlebot', true, 'Googlebot' ],
+			'regex keeps its anchors' => [ '^Google.*$', true, '^Google.*$' ],
+			'regex with space' => [ 'iPad|Opera Mini|Windows CE', true, '"iPad|Opera Mini|Windows CE"' ],
+			'regex with semicolon and braces' => [ 'a{2};b', true, '"a{2};b"' ],
+			'regex cannot close quote' => [ 'x" ) { return 403; }', true, '"x\" ) { return 403; }"' ],
+			'regex starting with comment' => [ '#bot', true, '"#bot"' ],
+			'regex ending in literal backslash' => [ 'a b\\\\', true, '"a b\\\\\\\\"' ],
+			'empty regex' => [ '', true, '""' ],
+		];
+	}
+
+	/**
+	 * @dataProvider conditionValueProvider
+	 */
+	public function testConditionValueIsSafe( $value, $regex, $expected ) {
+		foreach ( $this->conditionalMatchProvider() as list( $match_type, $field, $variable ) ) {
+			$action_data = serialize( [ $field => $value, 'regex' => $regex, 'url_from' => '/from/', 'url_notfrom' => '/notfrom/' ] );
+			$nginx = new Nginx();
+			$redirects = [ new Red_Item( (object) [ 'match_type' => $match_type, 'id' => 1, 'action_type' => 'url', 'url' => '/source', 'action_data' => $action_data, 'action_code' => 301 ] ) ];
+
+			$file = $nginx->get_data( $redirects, [] );
+			$lines = explode( "\n", $file );
+
+			$this->assertEquals( 'if ( ' . $variable . ' ~* ' . $expected . ' ) {', trim( $lines[5] ) );
+			$this->assertEquals( 'if ( ' . $variable . ' !~* ' . $expected . ' ) {', trim( $lines[8] ) );
+		}
 	}
 
 	public function testErrorCodeRegexLocationIsNotEncoded() {
