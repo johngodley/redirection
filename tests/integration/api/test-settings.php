@@ -278,14 +278,10 @@ class RedirectionApiSettingsTest extends Redirection_Api_Test {
 		$original = Red_Options::get();
 		$this->setNonce();
 
-		// Stop PHPUnit converting the expected fopen warning into an exception
-		set_error_handler( '__return_true', E_WARNING );
-
 		try {
 			$result = $this->callApi( 'setting', array( 'location' => '/tmp/redirection-missing-directory/' ), 'POST' );
-			$this->assertNotEmpty( $result->data['warning'] ?? '' );
+			$this->assertStringContainsStringIgnoringCase( 'failed to open stream', $result->data['warning'] ?? '' );
 		} finally {
-			restore_error_handler();
 			update_option( Red_Options::OPTION_KEY, $original );
 			Red_Options::reset();
 		}
