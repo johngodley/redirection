@@ -153,6 +153,49 @@ class NginxTest extends WP_UnitTestCase {
 		$this->assertEquals( 'rewrite ' . $expected . ' /target/ permanent;', trim( $lines[5] ) );
 	}
 
+	/**
+	 * @return array<string, array{0: string, 1: string, 2: string}>
+	 */
+	public function conditionalMatchProvider() {
+		return [
+			'agent' => [ 'agent', 'agent', '$http_user_agent' ],
+			'referrer' => [ 'referrer', 'referrer', '$http_referer' ],
+		];
+	}
+
+	/**
+	 * @dataProvider conditionalMatchProvider
+	 */
+	public function testConditionalRegexSourceIsNotEncoded( $match_type, $field, $variable ) {
+		$match_data = json_encode( [ 'source' => [ 'flag_case' => true, 'flag_regex' => true ] ] );
+		$action_data = serialize( [ $field => 'thing', 'regex' => false, 'url_from' => '/from/', 'url_notfrom' => '/notfrom/' ] );
+		$nginx = new Nginx();
+		$redirects = [ new Red_Item( (object) [ 'match_type' => $match_type, 'id' => 1, 'regex' => true, 'action_type' => 'url', 'url' => '^/a/(?!x\.php)[0-9]{4}$', 'action_data' => $action_data, 'action_code' => 301, 'match_data' => $match_data ] ) ];
+
+		$file = $nginx->get_data( $redirects, [] );
+		$lines = explode( "\n", $file );
+
+		$this->assertEquals( 'if ( ' . $variable . ' ~* ^thing$ ) {', trim( $lines[5] ) );
+		$this->assertEquals( 'rewrite "(?i)^/a/(?!x\.php)[0-9]{4}$" /from/ permanent;', trim( $lines[6] ) );
+		$this->assertEquals( 'if ( ' . $variable . ' !~* ^thing$ ) {', trim( $lines[8] ) );
+		$this->assertEquals( 'rewrite "(?i)^/a/(?!x\.php)[0-9]{4}$" /notfrom/ permanent;', trim( $lines[9] ) );
+	}
+
+	/**
+	 * @dataProvider conditionalMatchProvider
+	 */
+	public function testConditionalPlainSourceIsEncoded( $match_type, $field, $variable ) {
+		$action_data = serialize( [ $field => 'thing', 'regex' => false, 'url_from' => '/from/', 'url_notfrom' => '' ] );
+		$nginx = new Nginx();
+		$redirects = [ new Red_Item( (object) [ 'match_type' => $match_type, 'id' => 1, 'action_type' => 'url', 'url' => '/a(b).php', 'action_data' => $action_data, 'action_code' => 301 ] ) ];
+
+		$file = $nginx->get_data( $redirects, [] );
+		$lines = explode( "\n", $file );
+
+		$this->assertEquals( 'if ( ' . $variable . ' ~* ^thing$ ) {', trim( $lines[5] ) );
+		$this->assertEquals( 'rewrite ^/a%28b%29\.php$ /from/ permanent;', trim( $lines[6] ) );
+	}
+
 	public function testErrorCodeRegexLocationIsNotEncoded() {
 		$match_data = json_encode( [ 'source' => [ 'flag_case' => true, 'flag_regex' => true ] ] );
 		$nginx = new Nginx();

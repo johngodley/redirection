@@ -2,6 +2,8 @@
 
 namespace Redirection\ImportExport\Format;
 
+use Redirection\Compare\Agent;
+use Redirection\Compare\Referrer;
 use Redirection\ImportExport\FormatHandler;
 use Redirection\ImportExport\ImportRedirect;
 
@@ -144,21 +146,22 @@ class Nginx extends FormatHandler {
 		$lines = [];
 		/** @var SourceMatchOptions|null $source */
 		$source = isset( $match_data['source'] ) && is_array( $match_data['source'] ) ? $match_data['source'] : null;
+		$regex = $item->source_flags !== null && $item->source_flags->is_regex();
 
 		$match = $item->match;
-		if ( ! ( $match instanceof \Agent_Match ) ) {
+		if ( ! ( $match instanceof Agent ) ) {
 			return '';
 		}
 
 		if ( $match->url_from !== '' ) {
 			$lines[] = 'if ( $http_user_agent ~* ^' . $match->agent . '$ ) {';
-			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_from, $source );
+			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_from, $source, $regex );
 			$lines[] = '    }';
 		}
 
 		if ( $match->url_notfrom !== '' ) {
 			$lines[] = 'if ( $http_user_agent !~* ^' . $match->agent . '$ ) {';
-			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_notfrom, $source );
+			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_notfrom, $source, $regex );
 			$lines[] = '    }';
 		}
 
@@ -174,21 +177,22 @@ class Nginx extends FormatHandler {
 		$lines = [];
 		/** @var SourceMatchOptions|null $source */
 		$source = isset( $match_data['source'] ) && is_array( $match_data['source'] ) ? $match_data['source'] : null;
+		$regex = $item->source_flags !== null && $item->source_flags->is_regex();
 
 		$match = $item->match;
-		if ( ! ( $match instanceof \Referrer_Match ) ) {
+		if ( ! ( $match instanceof Referrer ) ) {
 			return '';
 		}
 
 		if ( $match->url_from !== '' ) {
 			$lines[] = 'if ( $http_referer ~* ^' . $match->referrer . '$ ) {';
-			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_from, $source );
+			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_from, $source, $regex );
 			$lines[] = '    }';
 		}
 
 		if ( $match->url_notfrom !== '' ) {
 			$lines[] = 'if ( $http_referer !~* ^' . $match->referrer . '$ ) {';
-			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_notfrom, $source );
+			$lines[] = '        ' . $this->get_conditional_action( $item, $item->get_url(), $match->url_notfrom, $source, $regex );
 			$lines[] = '    }';
 		}
 
@@ -262,14 +266,15 @@ class Nginx extends FormatHandler {
 	 * @param string $line
 	 * @param string $target
 	 * @param SourceMatchOptions|null $source
+	 * @param bool $regex
 	 * @return string
 	 */
-	private function get_conditional_action( $item, $line, $target, $source ) {
+	private function get_conditional_action( $item, $line, $target, $source, $regex ) {
 		if ( $item->get_action_type() === 'error' ) {
 			return $this->get_error_return( $item->get_action_code() );
 		}
 
-		return $this->get_redirect( $line, $target, $this->get_redirect_code( $item ), $source );
+		return $this->get_redirect( $line, $target, $this->get_redirect_code( $item ), $source, $regex );
 	}
 
 	/**
