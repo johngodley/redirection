@@ -4,10 +4,6 @@ class CacheKeyBumpTest extends WP_UnitTestCase {
 	private $group;
 
 	public function setUp(): void {
-		if ( ! red_is_refactor_enabled() ) {
-			$this->markTestSkipped( 'Cache invalidation is implemented on the refactor path only.' );
-		}
-
 		parent::setUp();
 
 		Redirection\Plugin\Admin::reset();
@@ -86,6 +82,14 @@ class CacheKeyBumpTest extends WP_UnitTestCase {
 		$redirect->enable();
 
 		$this->assertGreaterThan( 1, $this->get_cache_key() );
+	}
+
+	public function testDisablingCacheWhileChangingAMatchFlagKeepsItDisabled() {
+		red_set_options( [ 'cache_key' => 1, 'flag_trailing' => false ] );
+
+		red_set_options( [ 'cache_key' => false, 'flag_trailing' => true ] );
+
+		$this->assertSame( 0, $this->get_cache_key() );
 	}
 
 	public function testDeleteDoesNotEnableADisabledCache() {

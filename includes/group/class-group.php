@@ -278,6 +278,9 @@ class Group {
 		if ( $old_id !== $this->module_id ) {
 			Module::flush_by_module( $old_id );
 			Module::flush_by_module( $this->module_id );
+
+			// A rename doesn't affect redirects, but changing the module does
+			do_action( 'redirection_group_updated', intval( $this->id ) );
 		}
 
 		return true;

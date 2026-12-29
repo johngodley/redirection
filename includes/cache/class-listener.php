@@ -23,6 +23,7 @@ class Listener {
 		add_action( 'redirection_redirect_deleted', [ $listener, 'redirect_deleted' ] );
 		add_action( 'redirection_redirect_enabled', [ $listener, 'redirect_by_id' ] );
 		add_action( 'redirection_redirect_disabled', [ $listener, 'redirect_by_id' ] );
+		add_action( 'redirection_redirects_bulk_updated', [ $listener, 'redirects_changed' ] );
 
 		add_action( 'redirection_group_updated', [ $listener, 'group_changed' ] );
 		add_action( 'redirection_group_deleted', [ $listener, 'group_changed' ] );
@@ -74,6 +75,13 @@ class Listener {
 			return;
 		}
 
+		$this->full_purge();
+	}
+
+	/**
+	 * Many redirects changed at once, without individual details.
+	 */
+	public function redirects_changed(): void {
 		$this->full_purge();
 	}
 

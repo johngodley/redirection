@@ -2,10 +2,6 @@
 
 class CachePurgeSettingTest extends WP_UnitTestCase {
 	public function setUp(): void {
-		if ( ! red_is_refactor_enabled() ) {
-			$this->markTestSkipped( 'Cache invalidation is implemented on the refactor path only.' );
-		}
-
 		parent::setUp();
 
 		delete_option( 'redirection_options' );

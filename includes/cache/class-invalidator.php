@@ -93,7 +93,7 @@ class Invalidator {
 		}
 
 		$host = wp_parse_url( $source, PHP_URL_HOST );
-		$absolute = is_string( $host ) && $host !== '' ? $source : home_url( '/' . ltrim( $source, '/' ) );
+		$absolute = is_string( $host ) && $host !== '' ? $source : $this->get_home_origin() . '/' . ltrim( $source, '/' );
 
 		if ( strpos( $absolute, '?' ) !== false || strpos( $absolute, '#' ) !== false ) {
 			return [ $absolute ];
@@ -104,6 +104,13 @@ class Invalidator {
 		}
 
 		return [ $absolute, $absolute . '/' ];
+	}
+
+	/**
+	 * Get the home URL without a path. A redirect source is relative to the domain, and already includes any subdirectory.
+	 */
+	private function get_home_origin(): string {
+		return (string) preg_replace( '@^(https?://[^/?#]+).*$@i', '$1', home_url() );
 	}
 
 	private function is_enabled(): bool {

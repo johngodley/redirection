@@ -93,6 +93,25 @@ class CacheInvalidatorTest extends TestCase {
 		$this->assertContains( 'https://example.com/old-page', $provider->purged_urls );
 	}
 
+	public function testSubdirectoryHomeIsNotDuplicated() {
+		Functions\when( 'home_url' )->alias(
+			function ( $path = '' ) {
+				return 'https://example.com:8080/blog' . $path;
+			}
+		);
+
+		$provider = new Redirection_Cache_Fake_Provider( 'fake' );
+		$invalidator = $this->get_invalidator( [ $provider ] );
+
+		$invalidator->queue_url( '/blog/old-page' );
+		$invalidator->flush();
+
+		$this->assertSame(
+			[ 'https://example.com:8080/blog/old-page', 'https://example.com:8080/blog/old-page/' ],
+			$provider->purged_urls
+		);
+	}
+
 	public function testEmptySourceForcesFullPurge() {
 		$provider = new Redirection_Cache_Fake_Provider( 'fake' );
 		$invalidator = $this->get_invalidator( [ $provider ] );

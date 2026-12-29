@@ -11,10 +11,6 @@ class CacheListenerTest extends WP_UnitTestCase {
 	private $group;
 
 	public function setUp(): void {
-		if ( ! red_is_refactor_enabled() ) {
-			$this->markTestSkipped( 'Cache invalidation is implemented on the refactor path only.' );
-		}
-
 		parent::setUp();
 
 		Invalidator::reset();
@@ -34,6 +30,7 @@ class CacheListenerTest extends WP_UnitTestCase {
 		remove_all_actions( 'redirection_redirect_deleted' );
 		remove_all_actions( 'redirection_redirect_enabled' );
 		remove_all_actions( 'redirection_redirect_disabled' );
+		remove_all_actions( 'redirection_redirects_bulk_updated' );
 		remove_all_actions( 'redirection_group_updated' );
 		remove_all_actions( 'redirection_group_deleted' );
 		remove_all_actions( 'shutdown' );
@@ -142,6 +139,57 @@ class CacheListenerTest extends WP_UnitTestCase {
 		Invalidator::init()->flush();
 
 		$this->assertContains( home_url( '/listener-disable' ), $this->provider->purged_urls );
+	}
+
+	public function testDisablingByUrlQueuesItsUrl() {
+		$this->make_redirect( '/listener-matches' );
+		Invalidator::init()->flush();
+		$this->provider->purged_urls = null;
+
+		Red_Item::disable_where_matches( '/listener-matches' );
+		Invalidator::init()->flush();
+
+		$this->assertContains( home_url( '/listener-matches' ), $this->provider->purged_urls );
+	}
+
+	public function testDisablingByUrlWithoutAMatchQueuesNothing() {
+		Red_Item::disable_where_matches( '/listener-no-match' );
+		Invalidator::init()->flush();
+
+		$this->assertNull( $this->provider->purged_urls );
+		$this->assertFalse( $this->provider->purged_all );
+	}
+
+	public function testBulkDisableQueuesAFullPurge() {
+		$this->make_redirect( '/listener-bulk' );
+		Invalidator::init()->flush();
+
+		Red_Item::set_status_all( 'disable', [] );
+		Invalidator::init()->flush();
+
+		$this->assertTrue( $this->provider->purged_all );
+	}
+
+	public function testBulkDeleteQueuesAFullPurge() {
+		$this->make_redirect( '/listener-bulk' );
+		Invalidator::init()->flush();
+
+		Red_Item::delete_all( [] );
+		Invalidator::init()->flush();
+
+		$this->assertTrue( $this->provider->purged_all );
+	}
+
+	public function testBulkResetQueuesNothing() {
+		$this->make_redirect( '/listener-bulk' );
+		Invalidator::init()->flush();
+		$this->provider->purged_urls = null;
+
+		Red_Item::reset_all( [] );
+		Invalidator::init()->flush();
+
+		$this->assertNull( $this->provider->purged_urls );
+		$this->assertFalse( $this->provider->purged_all );
 	}
 
 	public function testRegexRedirectQueuesAFullPurge() {

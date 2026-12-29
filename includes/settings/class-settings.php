@@ -322,7 +322,11 @@ class Settings {
 		self::$options_cache = null;
 
 		$options = self::apply_settings( $settings );
-		update_option( self::OPTION_KEY, apply_filters( 'redirection_save_options', $options ) );
+		$filtered = apply_filters( 'redirection_save_options', $options );
+
+		// Applying the settings caches the old values. Clear them so hooks on the option update see the new ones
+		self::$options_cache = null;
+		update_option( self::OPTION_KEY, $filtered );
 
 		// Clear the cache after saving to ensure fresh data on next get()
 		self::$options_cache = null;

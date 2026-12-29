@@ -4,10 +4,6 @@ class GroupActionsTest extends WP_UnitTestCase {
 	private $fired = [];
 
 	public function setUp(): void {
-		if ( ! red_is_refactor_enabled() ) {
-			$this->markTestSkipped( 'Cache invalidation is implemented on the refactor path only.' );
-		}
-
 		parent::setUp();
 
 		$this->fired = [];
@@ -37,7 +33,15 @@ class GroupActionsTest extends WP_UnitTestCase {
 		return Red_Group::create( 'Cache test group', 1 );
 	}
 
-	public function testUpdateDoesNotFireAction() {
+	public function testChangingModuleFiresAction() {
+		$group = $this->make_group();
+
+		$group->update( [ 'name' => 'Cache test group', 'moduleId' => 2 ] );
+
+		$this->assertSame( [ [ 'updated', $group->get_id() ] ], $this->fired );
+	}
+
+	public function testRenameDoesNotFireAction() {
 		$group = $this->make_group();
 
 		$group->update( [ 'name' => 'Renamed', 'moduleId' => 1 ] );

@@ -8,10 +8,6 @@ class CacheFlushSignalTest extends WP_UnitTestCase {
 	private $group;
 
 	public function setUp(): void {
-		if ( ! red_is_refactor_enabled() ) {
-			$this->markTestSkipped( 'Cache invalidation is implemented on the refactor path only.' );
-		}
-
 		parent::setUp();
 
 		Invalidator::reset();
