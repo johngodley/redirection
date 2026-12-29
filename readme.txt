@@ -2,7 +2,7 @@
 Contributors: johnny5
 Donate link: https://redirection.me/donation/
 Tags: redirect, htaccess, 301, 404, apache
-Tested up to: 7.1
+Tested up to: 7.2
 Stable tag: 5.10.1
 License: GPLv3
 

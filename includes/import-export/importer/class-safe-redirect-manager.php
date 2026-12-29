@@ -61,8 +61,9 @@ class SafeRedirectManager extends Plugin {
 			}
 
 			$saved = $import->save( $item, $group );
-			if ( $saved && ! empty( $options['delete_source'] ) && isset( $post['post_id'] ) ) {
-				$this->delete_redirect_meta( intval( $post['post_id'], 10 ) );
+			$post_id = isset( $post['post_id'] ) ? intval( $post['post_id'], 10 ) : 0;
+			if ( $saved && ! empty( $options['delete_source'] ) && $post_id > 0 ) {
+				$this->delete_redirect_meta( $post_id );
 			}
 		}
 
@@ -116,6 +117,7 @@ class SafeRedirectManager extends Plugin {
 
 	/**
 	 * @param int $post_id Post ID.
+	 * @phpstan-param positive-int $post_id
 	 * @return void
 	 */
 	private function delete_redirect_meta( $post_id ) {
