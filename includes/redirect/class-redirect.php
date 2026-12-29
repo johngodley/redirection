@@ -592,7 +592,16 @@ class Redirect {
 	public static function disable_where_matches( $url ) {
 		global $wpdb;
 
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}redirection_items WHERE url=%s AND status='enabled'", $url ) );
+		if ( count( $ids ) === 0 ) {
+			return;
+		}
+
 		$wpdb->update( $wpdb->prefix . 'redirection_items', [ 'status' => 'disabled' ], [ 'url' => $url ] );
+
+		foreach ( $ids as $id ) {
+			do_action( 'redirection_redirect_disabled', intval( $id, 10 ) );
+		}
 	}
 
 	/**
@@ -686,9 +695,10 @@ class Redirect {
 			$data['match_data'] = wp_json_encode( $data['match_data'], JSON_UNESCAPED_SLASHES );
 		}
 
+		$previous = clone $this;
 		$result = $wpdb->update( $wpdb->prefix . 'redirection_items', $data, [ 'id' => $this->id ] );
 		if ( $result !== false ) {
-			do_action( 'redirection_redirect_updated', $this->id, self::get_by_id( $this->id ) );
+			do_action( 'redirection_redirect_updated', $this->id, self::get_by_id( $this->id ), $previous );
 			$this->load_from_data( $data );
 
 			Module::flush( $this->group_id );
@@ -1043,7 +1053,13 @@ class Redirect {
 
 		// where is known
 		// phpcs:ignore
-		return $wpdb->query( "DELETE FROM {$wpdb->prefix}redirection_items $where" );
+		$result = $wpdb->query( "DELETE FROM {$wpdb->prefix}redirection_items $where" );
+
+		if ( $result ) {
+			do_action( 'redirection_redirects_bulk_updated' );
+		}
+
+		return $result;
 	}
 
 	/**
@@ -1080,7 +1096,13 @@ class Redirect {
 
 		// where is known
 		// phpcs:ignore
-		return $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}redirection_items SET status=%s $where", $status === 'enable' ? 'enabled' : 'disabled' ) );
+		$result = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}redirection_items SET status=%s $where", $status === 'enable' ? 'enabled' : 'disabled' ) );
+
+		if ( $result ) {
+			do_action( 'redirection_redirects_bulk_updated' );
+		}
+
+		return $result;
 	}
 
 	/**
