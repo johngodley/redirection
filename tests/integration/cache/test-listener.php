@@ -243,6 +243,11 @@ class CacheListenerTest extends WP_UnitTestCase {
 	}
 
 	public function testChangingAGlobalMatchFlagQueuesAFullPurge() {
+		// Saving one flag resets the others, so start from a state where only this flag changes
+		red_set_options( [ 'flag_trailing' => false ] );
+		Invalidator::init()->flush();
+		$this->provider->purged_all = false;
+
 		red_set_options( [ 'flag_trailing' => true ] );
 
 		Invalidator::init()->flush();
@@ -269,6 +274,7 @@ class CacheListenerTest extends WP_UnitTestCase {
 	}
 
 	public function testChangingAGlobalMatchFlagBumpsTheCacheKey() {
+		red_set_options( [ 'flag_trailing' => false ] );
 		red_set_options( [ 'cache_key' => 1 ] );
 
 		red_set_options( [ 'flag_trailing' => true ] );

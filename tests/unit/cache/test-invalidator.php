@@ -346,14 +346,69 @@ class CacheInvalidatorTest extends TestCase {
 		$this->assertSame( 'redirection_flush', $written );
 	}
 
-	public function testQueryStringSourceHasNoTrailingSlashVariant() {
+	/**
+	 * @dataProvider sourceUrlProvider
+	 */
+	public function testSourceIsPurgedAsRequestedUrls( $source, $expected ) {
 		$provider = new Redirection_Cache_Fake_Provider( 'fake' );
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
-		$invalidator->queue_url( '/page?a=b' );
+		$invalidator->queue_url( $source );
 		$invalidator->flush();
 
-		$this->assertSame( [ 'https://example.com/page?a=b' ], $provider->purged_urls );
+		$this->assertSame( $expected, $provider->purged_urls );
+	}
+
+	public function sourceUrlProvider() {
+		return [
+			'query keeps slash variant on the path' => [
+				'/page?a=b',
+				[ 'https://example.com/page?a=b', 'https://example.com/page/?a=b' ],
+			],
+			'query with slashed path' => [
+				'/page/?a=/b/',
+				[ 'https://example.com/page/?a=/b/', 'https://example.com/page?a=/b/' ],
+			],
+			'non-ASCII in both encoding cases' => [
+				'/café/',
+				[
+					'https://example.com/caf%C3%A9/',
+					'https://example.com/caf%c3%a9/',
+					'https://example.com/caf%C3%A9',
+					'https://example.com/caf%c3%a9',
+				],
+			],
+			'space' => [
+				'/my page',
+				[ 'https://example.com/my%20page', 'https://example.com/my%20page/' ],
+			],
+			'literal percent' => [
+				'/50%-off',
+				[ 'https://example.com/50%25-off', 'https://example.com/50%25-off/' ],
+			],
+			'already encoded is not encoded twice' => [
+				'/my%20page',
+				[ 'https://example.com/my%20page', 'https://example.com/my%20page/' ],
+			],
+			'double slash is a path' => [
+				'//old-page',
+				[ 'https://example.com//old-page', 'https://example.com//old-page/' ],
+			],
+		];
+	}
+
+	public function testRepeatedUrlDoesNotEscalateToFullPurge() {
+		$provider = new Redirection_Cache_Fake_Provider( 'fake' );
+		$invalidator = $this->get_invalidator( [ $provider ] );
+
+		for ( $i = 0; $i < 11; $i++ ) {
+			$invalidator->queue_url( '/same' );
+		}
+
+		$invalidator->flush();
+
+		$this->assertFalse( $provider->purged_all );
+		$this->assertSame( [ 'https://example.com/same', 'https://example.com/same/' ], $provider->purged_urls );
 	}
 
 	public function testFragmentSourceHasNoTrailingSlashVariant() {

@@ -55,6 +55,18 @@ class CacheKeyBumpTest extends WP_UnitTestCase {
 		$this->assertGreaterThan( 1, $this->get_cache_key() );
 	}
 
+	public function testKeyChangesWhenAlreadyBumpedThisSecond() {
+		$redirect = $this->make_redirect();
+		$key = time() + 100;
+		$this->enable_cache_with_key( $key );
+
+		$redirect->disable();
+		$this->assertSame( $key + 1, $this->get_cache_key() );
+
+		$redirect->enable();
+		$this->assertSame( $key + 2, $this->get_cache_key() );
+	}
+
 	public function testDeleteBumpsKey() {
 		$this->enable_cache_with_key( 1 );
 		$redirect = $this->make_redirect();

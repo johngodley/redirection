@@ -148,7 +148,8 @@ class Listener {
 		$settings = Settings::get();
 
 		if ( $settings['cache_key'] > 0 ) {
-			Settings::save( [ 'cache_key' => time() ] );
+			// Always change the key, even for several changes in the same second
+			Settings::save( [ 'cache_key' => max( time(), $settings['cache_key'] + 1 ) ] );
 		}
 	}
 }

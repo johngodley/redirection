@@ -73,7 +73,7 @@ class Invalidator {
 		}
 
 		foreach ( $variants as $url ) {
-			$this->urls[] = $url;
+			$this->urls[ $url ] = $url;
 		}
 
 		if ( count( $this->urls ) > self::MAX_URLS ) {
@@ -86,24 +86,70 @@ class Invalidator {
 		$this->full = true;
 	}
 
-	/** @return string[] */
+	/**
+	 * Get the absolute URLs a source could be cached under: with and without a trailing slash, and with either case of percent-encoding.
+	 *
+	 * @return string[]
+	 */
 	private function get_url_variants( string $source ): array {
 		if ( trim( $source ) === '' ) {
 			return [];
 		}
 
-		$host = wp_parse_url( $source, PHP_URL_HOST );
-		$absolute = is_string( $host ) && $host !== '' ? $source : $this->get_home_origin() . '/' . ltrim( $source, '/' );
-
-		if ( strpos( $absolute, '?' ) !== false || strpos( $absolute, '#' ) !== false ) {
-			return [ $absolute ];
+		// Only a scheme makes a source absolute. A source such as `//page` is a path
+		if ( preg_match( '@^(https?://[^/?#]+)(.*)$@is', $source, $matches ) === 1 ) {
+			$origin = $matches[1];
+			$source = $matches[2];
+		} else {
+			$origin = $this->get_home_origin();
 		}
 
-		if ( substr( $absolute, -1 ) === '/' ) {
-			return [ $absolute, rtrim( $absolute, '/' ) ];
+		if ( substr( $source, 0, 1 ) !== '/' ) {
+			$source = '/' . $source;
 		}
 
-		return [ $absolute, $absolute . '/' ];
+		$parts = explode( '?', $this->encode( $source ), 2 );
+		$path = $parts[0];
+		$query = isset( $parts[1] ) ? '?' . $parts[1] : '';
+		$paths = [ $path ];
+
+		if ( strpos( $source, '#' ) === false ) {
+			$paths[] = substr( $path, -1 ) === '/' ? substr( $path, 0, -1 ) : $path . '/';
+		}
+
+		$urls = [];
+
+		foreach ( $paths as $path ) {
+			$urls[] = $origin . $path . $query;
+
+			// WordPress permalinks use lowercase encoding, while browsers use uppercase
+			$urls[] = $origin . $this->lowercase_encoding( $path . $query );
+		}
+
+		return array_values( array_unique( $urls ) );
+	}
+
+	/**
+	 * Percent-encode anything not valid in a URL. Sources are stored decoded, but are requested, and so cached, encoded.
+	 */
+	private function encode( string $url ): string {
+		return (string) preg_replace_callback(
+			'/%(?![0-9a-f]{2})|[^a-z0-9\-._~!$&\'()*+,;=:@\/?#%]/i',
+			static function ( $matches ) {
+				return rawurlencode( $matches[0] );
+			},
+			$url
+		);
+	}
+
+	private function lowercase_encoding( string $url ): string {
+		return (string) preg_replace_callback(
+			'/%[0-9a-f]{2}/i',
+			static function ( $matches ) {
+				return strtolower( $matches[0] );
+			},
+			$url
+		);
 	}
 
 	/**
@@ -129,7 +175,7 @@ class Invalidator {
 			return [];
 		}
 
-		$urls = array_values( array_unique( $this->urls ) );
+		$urls = array_values( $this->urls );
 		$full = $this->full || count( $urls ) === 0 || count( $urls ) > self::MAX_URLS;
 
 		$this->urls = [];
