@@ -119,6 +119,61 @@ class NginxTest extends WP_UnitTestCase {
 		$this->assertEquals( '}', trim( $lines[7] ) );
 	}
 
+	/**
+	 * @return array<string, array{0: string, 1: bool, 2: string}>
+	 */
+	public function regexSourceProvider() {
+		return [
+			'negative lookahead, case insensitive' => [ '^/community/(?!index\.(?:html?|php)$).+$', true, '(?i)^/community/(?!index\.(?:html?|php)$).+$' ],
+			'keeps leading slash' => [ '^/test/(.*)$', false, '^/test/(.*)$' ],
+			'unanchored' => [ '/test/.*', false, '^/test/.*$' ],
+			'escaped dot' => [ '/file\.php', false, '^/file\.php$' ],
+			'lookbehind' => [ '/foo/(?<!x)bar', false, '^/foo/(?<!x)bar$' ],
+			'named group' => [ '/(?<slug>[a-z]+)', false, '^/(?<slug>[a-z]+)$' ],
+			'special characters' => [ '/a#b&c,d=e:f@g%20h~i', false, '^/a#b&c,d=e:f@g%20h~i$' ],
+			'quantifier braces are quoted' => [ '/[0-9]{4}/', false, '"^/[0-9]{4}/$"' ],
+			'semicolon is quoted' => [ '/a;b', false, '"^/a;b$"' ],
+			'space is quoted' => [ '/a b', false, '"^/a b$"' ],
+			'double quote is escaped' => [ '/a"b', false, '"^/a\"b$"' ],
+			'literal backslash is escaped' => [ '/a\\\\b', false, '^/a\\\\\\b$' ],
+		];
+	}
+
+	/**
+	 * @dataProvider regexSourceProvider
+	 */
+	public function testRegexSourceIsNotEncoded( $url, $case, $expected ) {
+		$match_data = json_encode( [ 'source' => [ 'flag_case' => $case, 'flag_regex' => true ] ] );
+		$nginx = new Nginx();
+		$redirects = [ new Red_Item( (object) [ 'match_type' => 'url', 'id' => 1, 'regex' => true, 'action_type' => 'url', 'url' => $url, 'action_data' => '/target/', 'action_code' => 301, 'match_data' => $match_data ] ) ];
+
+		$file = $nginx->get_data( $redirects, [] );
+		$lines = explode( "\n", $file );
+
+		$this->assertEquals( 'rewrite ' . $expected . ' /target/ permanent;', trim( $lines[5] ) );
+	}
+
+	public function testErrorCodeRegexLocationIsNotEncoded() {
+		$match_data = json_encode( [ 'source' => [ 'flag_case' => true, 'flag_regex' => true ] ] );
+		$nginx = new Nginx();
+		$redirects = [ new Red_Item( (object) [ 'match_type' => 'url', 'id' => 1, 'regex' => true, 'action_type' => 'error', 'url' => '^/community/(?!index\.(?:html?|php)$).+$', 'action_code' => 410, 'match_data' => $match_data ] ) ];
+
+		$file = $nginx->get_data( $redirects, [] );
+		$lines = explode( "\n", $file );
+
+		$this->assertEquals( 'location ~* ^/community/(?!index\.(?:html?|php)$).+$ {', trim( $lines[5] ) );
+	}
+
+	public function testErrorCodeRegexLocationIsQuoted() {
+		$nginx = new Nginx();
+		$redirects = [ new Red_Item( (object) [ 'match_type' => 'url', 'id' => 1, 'regex' => true, 'action_type' => 'error', 'url' => '^/[0-9]{4}/$', 'action_code' => 410 ] ) ];
+
+		$file = $nginx->get_data( $redirects, [] );
+		$lines = explode( "\n", $file );
+
+		$this->assertEquals( 'location ~ "^/[0-9]{4}/$" {', trim( $lines[5] ) );
+	}
+
 	public function testErrorCodeUsesRegexLocationWhenRegex() {
 		$nginx = new Nginx();
 		$redirects = [ new Red_Item( (object) [ 'match_type' => 'url', 'id' => 1, 'regex' => true, 'action_type' => 'error', 'url' => '^/test.*$', 'action_code' => 410 ] ) ];

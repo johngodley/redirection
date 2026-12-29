@@ -204,23 +204,57 @@ class Nginx extends FormatHandler {
 	 * @return string
 	 */
 	private function get_redirect( $line, $target, $code, $source, $regex = false ) {
+		$target_url = new \Red_Url_Encode( $target );
+		$from = '^' . $this->get_source_pattern( $line, $regex ) . '$';
+
+		if ( isset( $source['flag_case'] ) && $source['flag_case'] ) {
+			$from = '(?i)' . $from;
+		}
+
+		return 'rewrite ' . $this->quote_pattern( $from ) . ' ' . $target_url->get_as_target() . ' ' . $code . ';';
+	}
+
+	/**
+	 * Convert a source URL into an nginx regex pattern, without the ^ and $ anchors.
+	 *
+	 * A regex source is already a PCRE pattern that matches against the path, as nginx does, so it is used as-is. URL encoding
+	 * it would break the regex (`\.` becomes `%5C.`, `(?!` becomes `(?%21`) and remove the leading slash.
+	 *
+	 * @param string $line Source URL.
+	 * @param bool $regex Is the source a regex?
+	 * @return string
+	 */
+	private function get_source_pattern( $line, $regex ) {
 		$line = ltrim( $line, '^' );
 		$line = rtrim( $line, '$' );
 
-		$source_url = new \Red_Url_Encode( $line, $regex );
-		$target_url = new \Red_Url_Encode( $target );
-
-		$from = $source_url->get_as_source();
-		$from = ltrim( $from, '^' );
-		$from = rtrim( $from, '$' );
-
-		if ( isset( $source['flag_case'] ) && $source['flag_case'] ) {
-			$from = '(?i)^' . $from;
-		} else {
-			$from = '^' . $from;
+		if ( $regex ) {
+			// Remove anything after a newline, and any control characters
+			$line = (string) preg_replace( "/[\r\n\t].*?$/s", '', $line );
+			return (string) preg_replace( '/[^\PC\s]/u', '', $line );
 		}
 
-		return 'rewrite ' . $from . '$ ' . $target_url->get_as_target() . ' ' . $code . ';';
+		$source_url = new \Red_Url_Encode( $line );
+		return $source_url->get_as_source();
+	}
+
+	/**
+	 * Make a regex pattern safe to use as an nginx config token.
+	 *
+	 * nginx's config parser treats `\\`, `\"`, and `\'` as escapes in any token, so a backslash before one of those is
+	 * doubled. A pattern containing whitespace, `;`, `{`, `}`, or a quote must be quoted.
+	 *
+	 * @param string $pattern Regex pattern.
+	 * @return string
+	 */
+	private function quote_pattern( $pattern ) {
+		$pattern = (string) preg_replace( '/\\\\(?=[\\\\"\'])/', '\\\\\\\\', $pattern );
+
+		if ( preg_match( '/[\s;{}"\']/', $pattern ) === 1 ) {
+			return '"' . str_replace( '"', '\\"', $pattern ) . '"';
+		}
+
+		return $pattern;
 	}
 
 	/**
@@ -263,19 +297,12 @@ class Nginx extends FormatHandler {
 	 * @return string
 	 */
 	private function get_location_line( $line, $source, $regex = false ) {
-		if ( $regex || ( isset( $source['flag_case'] ) && $source['flag_case'] ) ) {
-			if ( ! $regex ) {
-				$line = ltrim( $line, '^' );
-				$line = rtrim( $line, '$' );
-			}
+		$is_case = isset( $source['flag_case'] ) && $source['flag_case'];
 
-			$source_url = new \Red_Url_Encode( $line, $regex );
-			$from = $source_url->get_as_source();
-			$from = ltrim( $from, '^' );
-			$from = rtrim( $from, '$' );
-			$from = (string) preg_replace( '/^%5E/', '', $from );
+		if ( $regex || $is_case ) {
+			$from = '^' . $this->get_source_pattern( $line, $regex ) . '$';
 
-			return 'location ' . ( isset( $source['flag_case'] ) && $source['flag_case'] ? '~* ' : '~ ' ) . '^' . $from . '$';
+			return 'location ' . ( $is_case ? '~* ' : '~ ' ) . $this->quote_pattern( $from );
 		}
 
 		$source_url = new \Red_Url_Encode( $line );
