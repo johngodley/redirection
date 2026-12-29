@@ -368,18 +368,46 @@ class RedirectionApiRedirectTest extends Redirection_Api_Test {
 	public function testMatchEncoded() {
 		$this->createAB( 0 );
 		$this->createMatch( [ 'url' => "/caf\u{e9}" ] );
+		// A regular expression only matches if the requested URL is decoded
+		$this->createMatch( [ 'url' => "^/caf\u{e9}$", 'regex' => true ] );
 
 		$result = $this->callApi( 'redirect/match', [ 'url' => '/caf%C3%A9' ] );
+		$this->assertCount( 2, $result->data['items'] );
+	}
+
+	public function testMatchRequestUrlFilter() {
+		$this->createAB( 0 );
+		$this->createMatch( [ 'url' => '/test' ] );
+		add_filter(
+			'redirection_request_url',
+			static function ( $url ) {
+				return preg_replace( '@^/blog@', '', $url );
+			}
+		);
+
+		$result = $this->callApi( 'redirect/match', [ 'url' => 'https://example.com/blog/test' ] );
 		$this->assertCount( 1, $result->data['items'] );
+	}
+
+	public function testMatchWhitespace() {
+		$this->createAB( 0 );
+		$this->createMatch( [ 'url' => '/' ] );
+		$this->createMatch( [ 'url' => '/test' ] );
+
+		foreach ( [ "\n/test", ' https://example.com/test', 'https://example.com/test ' ] as $url ) {
+			$result = $this->callApi( 'redirect/match', [ 'url' => $url ] );
+			$this->assertSame( [ '/test' ], array_column( $result->data['items'], 'url' ), wp_json_encode( $url ) );
+		}
 	}
 
 	public function testMatchIgnoresConditions() {
 		$this->createAB( 0 );
-		$this->createMatch( [ 'url' => '/test', 'match_type' => 'login', 'action_data' => [ 'logged_in' => '', 'logged_out' => '/out' ] ] );
+		// The caller does not have this IP, so the condition would fail
+		$this->createMatch( [ 'url' => '/test', 'match_type' => 'ip', 'action_data' => [ 'ip' => [ '192.0.2.1' ], 'url_from' => '/out' ] ] );
 
 		$result = $this->callApi( 'redirect/match', [ 'url' => '/test' ] );
 		$this->assertCount( 1, $result->data['items'] );
-		$this->assertEquals( 'login', $result->data['items'][0]['match_type'] );
+		$this->assertEquals( 'ip', $result->data['items'][0]['match_type'] );
 	}
 
 	public function testMatchProtected() {
@@ -394,11 +422,13 @@ class RedirectionApiRedirectTest extends Redirection_Api_Test {
 		$this->createAB( 0 );
 		$redirect = $this->createMatch( [ 'url' => '/test' ] );
 		$action = new MockAction();
-		add_action( 'redirection_visit', [ $action, 'action' ] );
+
+		// The last two of these write to the redirect cache
+		foreach ( [ 'redirection_visit', 'redirection_first', 'redirection_matched', 'redirection_last' ] as $hook ) {
+			add_action( $hook, [ $action, 'action' ] );
+		}
 
 		$result = $this->callApi( 'redirect/match', [ 'url' => '/test' ] );
-
-		remove_action( 'redirection_visit', [ $action, 'action' ] );
 
 		$this->assertCount( 1, $result->data['items'] );
 		$this->assertSame( 0, $action->get_call_count() );

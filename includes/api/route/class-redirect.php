@@ -336,7 +336,7 @@ class Redirect extends Filtered {
 	 */
 	public function route_match_url( WP_REST_Request $request ) {
 		$params = $request->get_params();
-		$url = new UrlRequest( $this->get_relative_url( $params['url'] ) );
+		$url = new UrlRequest( apply_filters( 'redirection_request_url', $this->get_relative_url( $params['url'] ) ) );
 		$items = [];
 
 		// The same URLs are ignored on the front end
@@ -362,7 +362,8 @@ class Redirect extends Filtered {
 	 * @return string
 	 */
 	private function get_relative_url( $url ) {
-		$url = Request::sanitize_url( $url );
+		// Trim first, as sanitizing removes everything after a newline
+		$url = Request::sanitize_url( trim( $url ) );
 
 		// Remove the domain, and then any fragment, which a browser never sends
 		$url = (string) preg_replace( '@^https?://[^/?#]*@i', '', $url );
