@@ -69,7 +69,14 @@ class CoreRegexTest extends TestCase {
 		$this->assertEquals( '/x/new/page', $regex->replace( '/new/$1', '/x/old/page' ) );
 		$this->assertEquals( '/new/page', $regex->replace( '/new/$1', '/x/old/page', false ) );
 		$this->assertEquals( '/new/page/x', $regex->replace( '/new/$1', '/x/old/page/x', false ) );
-		$this->assertEquals( '/x/y', $regex->replace( '/new/$1', '/x/y', false ) );
+		$this->assertEquals( '', $regex->replace( '/new/$1', '/x/y', false ) );
+		$this->assertEquals( '/x/y', $regex->replace( '/new/$1', '/x/y' ) );
+	}
+
+	public function testReplaceInvalidRegexCannotReturnDroppedText() {
+		$regex = new Regex( '/cat[5' );
+
+		$this->assertEquals( '', $regex->replace( 'dog$1', 'cat5', false ) );
 	}
 
 	public function testReplacePatternCanUseShortcode() {

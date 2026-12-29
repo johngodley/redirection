@@ -274,7 +274,7 @@ and a line at the end';
 
 		$lines = $this->getOutput( $htaccess );
 
-		$this->assertEquals( 'RewriteRule ^my-test$ /target?test=1&test=2%20 [R=301,L,NE]', trim( $lines[5] ) );
+		$this->assertEquals( 'RewriteRule ^my-test$ /target?test=1&test=2\%20 [R=301,L,NE]', trim( $lines[5] ) );
 	}
 
 	public function testInvalidRegex() {
@@ -296,7 +296,7 @@ and a line at the end';
 		$lines = $this->getOutput( $htaccess );
 
 		$this->assertEquals( count( $lines ), 9 );
-		$this->assertEquals( 'RewriteRule something something%0Awith%20newline [R=301,L]', trim( $lines[5] ) );
+		$this->assertEquals( 'RewriteRule something something\%0Awith\%20newline [R=301,L,NE]', trim( $lines[5] ) );
 	}
 
 	public function testRegexInData() {

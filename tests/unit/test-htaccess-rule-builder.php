@@ -3,6 +3,8 @@
 require_once PLUGIN_PATH . '/includes/import-export/sanitizer/class-htaccess-sanitizer.php';
 require_once PLUGIN_PATH . '/includes/import-export/class-htaccess-encoder.php';
 require_once PLUGIN_PATH . '/includes/import-export/class-htaccess-target-builder.php';
+require_once PLUGIN_PATH . '/includes/core/class-target-host.php';
+require_once PLUGIN_PATH . '/includes/import-export/class-host-boundary.php';
 require_once PLUGIN_PATH . '/includes/import-export/class-htaccess-rule-builder.php';
 require_once PLUGIN_PATH . '/tests/unit/stubs/class-url-match.php';
 
@@ -115,6 +117,69 @@ class HtaccessRuleBuilderTest extends TestCase {
 
 		$this->assertEquals( 'RewriteCond %{HTTP_HOST} ^otherdomain\.com$ [NC]', $lines[0] );
 		$this->assertEquals( 'RewriteRule ^test$ /target [R=301,L]', $lines[1] );
+	}
+
+	public function testRegexServerItemRepeatsConditionForEachRule() {
+		$builder = new HtaccessRuleBuilder( new HtaccessEncoder(), new HtaccessTargetBuilder() );
+		$match = (object) [
+			'server' => 'https://otherdomain.com',
+			'url_from' => 'https://example.test$1',
+		];
+		$item = $this->get_item(
+			[
+				'match_type' => 'server',
+				'url' => '^/old(.*)$',
+				'regex' => true,
+				'action_code' => 301,
+				'match_data' => [ 'source' => [] ],
+			],
+			$match
+		);
+
+		$this->assertSame(
+			[
+				'RewriteCond %{HTTP_HOST} ^otherdomain\.com$ [NC]',
+				'RewriteRule (?=^old(.*)$)(*COMMIT)(?(1)(?:(?=(?s:.*)\z\1)|(?s:.*?)(?=/)\1)) https://example.test$1 [R=301,L]',
+				'RewriteCond %{HTTP_HOST} ^otherdomain\.com$ [NC]',
+				'RewriteRule ^old(.*)$ https://example.test/$1 [R=301,L]',
+			],
+			$builder->build_for_item( $item )
+		);
+	}
+
+	public function testTargetPercentIsNotAConditionCapture() {
+		$builder = new HtaccessRuleBuilder( new HtaccessEncoder(), new HtaccessTargetBuilder() );
+		$item = $this->get_item(
+			[
+				'match_type' => 'url',
+				'url' => '/test',
+				'regex' => false,
+				'action_code' => 301,
+				'match_data' => [ 'source' => [] ],
+			],
+			new URL_Match( 'https://example.test%1/a b' )
+		);
+
+		$this->assertSame( [ 'RewriteRule ^test$ https://example.test\%1/a\%20b [R=301,L,NE]' ], $builder->build_for_item( $item ) );
+	}
+
+	public function testServerItemWithoutTargetReturnsNoLines() {
+		$builder = new HtaccessRuleBuilder( new HtaccessEncoder(), new HtaccessTargetBuilder() );
+		$item = $this->get_item(
+			[
+				'match_type' => 'server',
+				'url' => '/test',
+				'regex' => false,
+				'action_code' => 301,
+				'match_data' => [ 'source' => [] ],
+			],
+			(object) [
+				'server' => 'https://otherdomain.com',
+				'url_from' => '',
+			]
+		);
+
+		$this->assertSame( [], $builder->build_for_item( $item ) );
 	}
 
 	public function testBuildForDisabledItemReturnsNoLines() {

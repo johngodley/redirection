@@ -9,8 +9,12 @@ require_once PLUGIN_PATH . '/includes/import-export/class-htaccess-target-builde
 require_once PLUGIN_PATH . '/includes/import-export/class-htaccess-rule-builder.php';
 require_once PLUGIN_PATH . '/includes/import-export/class-htaccess.php';
 require_once PLUGIN_PATH . '/includes/import-export/format/class-apache.php';
+require_once PLUGIN_PATH . '/includes/import-export/class-import-group.php';
+require_once PLUGIN_PATH . '/includes/import-export/class-import-redirect.php';
 
 use Redirection\ImportExport\Format\Apache;
+use Redirection\ImportExport\ImportGroup;
+use Redirection\ImportExport\ImportRedirect;
 
 class ApacheFormatTest extends TestCase {
 	public function testRewriteRuleParsesStandardRule() {
@@ -48,6 +52,30 @@ class ApacheFormatTest extends TestCase {
 		$this->assertEquals( [ 'url' => '/newthing' ], $item['action_data'] );
 		$this->assertEquals( 301, $item['action_code'] );
 		$this->assertTrue( $item['regex'] );
+	}
+
+	public function testRewriteRuleUnescapesTargetPercent() {
+		$apache = new Apache();
+		$item = $apache->get_as_item( 'RewriteRule ^test$ /a\%20b [R=301,L]' );
+
+		$this->assertEquals( '/a b', $item['action_data']['url'] );
+	}
+
+	public function testSplitRuleImportsAsOneRedirect() {
+		$saved = [];
+		$redirect = $this->getMockBuilder( ImportRedirect::class )->disableOriginalConstructor()->getMock();
+		$redirect->method( 'save' )->willReturnCallback(
+			static function ( $item ) use ( &$saved ) {
+				$saved[] = [ $item['url'], $item['action_data']['url'] ];
+				return true;
+			}
+		);
+
+		$group = $this->getMockBuilder( ImportGroup::class )->disableOriginalConstructor()->getMock();
+
+		( new Apache() )->load_from_string( $group, $redirect, "RewriteRule (?=^old(.*)\$)(*COMMIT)(?(1)(?:(?=(?s:.*)\\z\\1)|(?s:.*?)(?=/)\\1)) https://example.test\$1 [R=301,L]\nRewriteRule ^old(.*)\$ https://example.test/\$1 [R=301,L]", false );
+
+		$this->assertSame( [ [ '^/old(.*)$', 'https://example.test$1' ] ], $saved );
 	}
 
 	public function testRewriteRuleWithoutExplicitCodeDefaultsTo302() {

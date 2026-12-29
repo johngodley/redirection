@@ -90,7 +90,7 @@ class Apache extends FormatHandler {
 				return strlen( $line ) > 0;
 			}
 		);
-		foreach ( $lines as $line ) {
+		foreach ( $this->merge_path_rules( $lines ) as $line ) {
 			$item = $this->get_as_item( $line );
 
 			if ( $item !== false && $redirect->save( $item, $group ) ) {
@@ -99,6 +99,39 @@ class Apache extends FormatHandler {
 		}
 
 		return $this->get_import_result( $group, $redirect );
+	}
+
+	/**
+	 * An export can have a path only rule before a regex rule. Import the two as one redirect, with the original source and
+	 * the path only rule's target, which is as it was written.
+	 *
+	 * @param array<string> $lines Apache config lines.
+	 * @return array<string>
+	 */
+	private function merge_path_rules( array $lines ) {
+		$result = [];
+		$source = null;
+
+		foreach ( $lines as $line ) {
+			if ( preg_match( '@^(\s*RewriteRule\s+)\(\?=(\S+)\)\(\*COMMIT\)\S*(\s.*)$@i', $line, $matches ) === 1 ) {
+				$source = $matches[2];
+				$result[] = $matches[1] . $source . $matches[3];
+				continue;
+			}
+
+			if ( $source !== null && preg_match( '@^\s*RewriteRule\s+(\S+)@i', $line, $matches ) === 1 ) {
+				$is_pair = $matches[1] === $source;
+				$source = null;
+
+				if ( $is_pair ) {
+					continue;
+				}
+			}
+
+			$result[] = $line;
+		}
+
+		return $result;
 	}
 
 	/**
@@ -178,7 +211,8 @@ class Apache extends FormatHandler {
 	 * @return string
 	 */
 	private function decode_url( $url, $preserve_escaped_dots = false ) {
-		$url = rawurldecode( $url );
+		// A `%` in a target is escaped so that Apache doesn't read it as a capture
+		$url = rawurldecode( (string) preg_replace( '/(?<!\\\\)((?:\\\\\\\\)*)\\\\%/', '$1%', $url ) );
 		$url = (string) preg_replace( '@\\\/@', '/', $url );
 
 		if ( ! $preserve_escaped_dots ) {

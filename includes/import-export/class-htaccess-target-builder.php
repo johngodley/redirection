@@ -108,9 +108,11 @@ class HtaccessTargetBuilder {
 	 * @return string
 	 */
 	private function action_pass( string $data, int $code, array $match_data ) {
-		$flags = $this->get_source_flags( [ 'L' ], $match_data['source'], $data );
+		// Encoding can add a `%`, which then needs `NE` to stop Apache encoding it again
+		$target = $this->encoder->encode_target( $data );
+		$flags = $this->get_source_flags( [ 'L' ], $match_data['source'], $target );
 
-		return $this->add_flags( $this->encoder->encode_target( $data ), $flags );
+		return $this->add_flags( $target, $flags );
 	}
 
 	/**
@@ -142,9 +144,10 @@ class HtaccessTargetBuilder {
 	 */
 	private function action_url( string $data, int $code, array $match_data ) {
 		$flags = [ sprintf( 'R=%d', $code ), 'L' ];
-		$flags = $this->get_source_flags( $flags, $match_data['source'], $data );
+		$target = $this->encoder->encode_target( $data );
+		$flags = $this->get_source_flags( $flags, $match_data['source'], $target );
 
-		return $this->add_flags( $this->encoder->encode_target( $data ), $flags );
+		return $this->add_flags( $target, $flags );
 	}
 
 	/**
