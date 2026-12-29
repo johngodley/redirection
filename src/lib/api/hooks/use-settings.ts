@@ -82,7 +82,11 @@ export function useSettingsUpdate(
 			try {
 				const response = await apiFetch( RedirectionApi.setting.update( updates ) );
 				const settings = ( response as any )?.settings || response;
-				return SettingsSchema.parse( settings );
+
+				const { warning } = SettingsSchema.pick( { warning: true } ).parse( response );
+
+				// Always set the warning so a previous one is cleared by a successful save
+				return { ...SettingsSchema.parse( settings ), warning };
 			} catch ( error ) {
 				decrementProgress();
 				setSaveStatus( false );
@@ -94,7 +98,10 @@ export function useSettingsUpdate(
 			setSaveStatus( false );
 			updateValues( data );
 			addNotice( 'Settings saved' );
-			queryClient.invalidateQueries( { queryKey: queryKeys.settings.all } );
+
+			// The response has the latest settings. Fetching them again would lose the warning, which is only returned by a save
+			queryClient.setQueryData( queryKeys.settings.get(), useSettingsStore.getState().values ?? undefined );
+			queryClient.invalidateQueries( { queryKey: queryKeys.settings.status() } );
 		},
 		onError: ( error ) => {
 			addError( error.message || 'Failed to save settings' );

@@ -274,6 +274,19 @@ class RedirectionApiSettingsTest extends Redirection_Api_Test {
 		unlink( 'location' );
 	}
 
+	public function testSaveApacheConfigWarnsWhenNotWritable() {
+		$original = Red_Options::get();
+		$this->setNonce();
+
+		try {
+			$result = $this->callApi( 'setting', array( 'location' => '/tmp/redirection-missing-directory/' ), 'POST' );
+			$this->assertStringContainsStringIgnoringCase( 'failed to open stream', $result->data['warning'] ?? '' );
+		} finally {
+			update_option( Red_Options::OPTION_KEY, $original );
+			Red_Options::reset();
+		}
+	}
+
 	public function testBadCacheClear() {
 		$this->setNonce();
 

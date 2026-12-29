@@ -3,6 +3,7 @@
 namespace Redirection\Api\Route;
 
 use Redirection\Api\Route as BaseRoute;
+use Redirection\Module\Apache;
 use WP_REST_Request;
 use WP_REST_Server;
 
@@ -97,7 +98,7 @@ class Settings extends BaseRoute {
 
 		if ( isset( $params['location'] ) && strlen( $params['location'] ) > 0 ) {
 			$module = \Red_Module::get( 2 );
-			if ( $module !== false && $module instanceof \Apache_Module ) {
+			if ( $module instanceof Apache ) {
 				$result = $module->can_save( sanitize_text_field( $params['location'] ) );
 			}
 		}
