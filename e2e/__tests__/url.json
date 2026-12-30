@@ -516,13 +516,26 @@
 		}
 	],
 	[
+		"Test pass query keeps array keys",
+		{
+			"source": {
+				"url": "/plain-query-pass?category[0]=6&category[2]=7&filter[name]=x&at[unixtime]=1"
+			},
+			"target": {
+				"location": "/plain-redirect?category[0]=6&category[2]=7&filter%5Bname%5D=x&at%5Bunixtime%5D=1",
+				"status": 301,
+				"agent": true
+			}
+		}
+	],
+	[
 		"Test query param ignore and multiple pass with +",
 		{
 			"source": {
 				"url": "/plain-query-pass?random+thing&another[]=thing"
 			},
 			"target": {
-				"location": "/plain-redirect?another[]=thing&random+thing",
+				"location": "/plain-redirect?random+thing&another[]=thing",
 				"status": 301,
 				"agent": true
 			}
