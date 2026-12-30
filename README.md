@@ -159,7 +159,7 @@ pnpm doc
 
 ## Support
 
-Please raise any bug reports or enhancement requests here. Pull requests are always welcome.
+Please [open an issue](https://github.com/johngodley/redirection/issues) for bug reports and enhancement requests, rather than a pull request, which is unlikely to be accepted. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 You can find a more detailed description of the plugin on the [Redirection home page](https://redirection.me)
 
