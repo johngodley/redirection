@@ -4,8 +4,6 @@ namespace Redirection\Api\Route;
 
 use Redirection\Api\Filtered;
 use Redirection\Redirect\Redirect as RedirectItem;
-use Redirection\Request\Request;
-use Redirection\Url\Request as UrlRequest;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Server;
@@ -337,39 +335,15 @@ class Redirect extends Filtered {
 	 */
 	public function route_match_url( WP_REST_Request $request ) {
 		$params = $request->get_params();
-		$url = new UrlRequest( apply_filters( 'redirection_request_url', $this->get_relative_url( $params['url'] ) ) );
 		$items = [];
 
-		// The same URLs are ignored on the front end
-		if ( $url->is_valid() && ! $url->is_protected_url() ) {
-			// The cache may only contain the redirect that was last performed, and we want everything
-			foreach ( RedirectItem::get_for_url( $url->get_decoded_url(), false ) as $redirect ) {
-				if ( $redirect->is_url_match( $url->get_decoded_url() ) ) {
-					$items[] = $redirect->to_json();
-				}
-			}
+		foreach ( RedirectItem::get_matching( $params['url'] ) as $redirect ) {
+			$items[] = $redirect->to_json();
 		}
 
 		return [
 			'items' => $items,
 			'total' => count( $items ),
 		];
-	}
-
-	/**
-	 * Convert a URL to the path and query that would be seen in a front end request
-	 *
-	 * @param string $url Full URL, or path.
-	 * @return string
-	 */
-	private function get_relative_url( $url ) {
-		// Trim first, as sanitizing removes everything after a newline
-		$url = Request::sanitize_url( trim( $url ) );
-
-		// Remove the domain, and then any fragment, which a browser never sends
-		$url = (string) preg_replace( '@^https?://[^/?#]*@i', '', $url );
-		$url = (string) preg_replace( '@#.*$@s', '', $url );
-
-		return substr( $url, 0, 1 ) === '/' ? $url : '/' . $url;
 	}
 }
