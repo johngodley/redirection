@@ -115,7 +115,7 @@ class Listener {
 	}
 
 	public function flush(): void {
-		Invalidator::init()->flush();
+		Report::dispatch();
 	}
 
 	/**

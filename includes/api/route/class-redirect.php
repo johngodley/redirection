@@ -3,6 +3,7 @@
 namespace Redirection\Api\Route;
 
 use Redirection\Api\Filtered;
+use Redirection\Cache\Report;
 use Redirection\Redirect\Redirect as RedirectItem;
 use WP_Error;
 use WP_REST_Request;
@@ -177,10 +178,22 @@ class Redirect extends Filtered {
 	}
 
 	/**
+	 * Purge caches for this request's changes, and add what happened to the response.
+	 *
+	 * @param array<string, mixed> $response Response data.
+	 * @return array<string, mixed>
+	 */
+	private function with_cache_report( array $response ): array {
+		$response['cache'] = Report::dispatch();
+
+		return $response;
+	}
+
+	/**
 	 * Create new redirect(s)
 	 *
 	 * @param WP_REST_Request<array<string, mixed>> $request The request.
-	 * @return RedirectListResponse|WP_Error
+	 * @return array<string, mixed>|WP_Error
 	 */
 	public function route_create( WP_REST_Request $request ) {
 		$params = $request->get_params();
@@ -212,17 +225,22 @@ class Redirect extends Filtered {
 		}
 
 		if ( $this->permission_callback_manage( $request ) ) {
-			return $this->route_list( $request );
+			return $this->with_cache_report( $this->route_list( $request ) );
 		}
 
-		return [ 'items' => [], 'total' => 0 ];
+		return $this->with_cache_report(
+			[
+				'items' => [],
+				'total' => 0,
+			]
+		);
 	}
 
 	/**
 	 * Update redirect
 	 *
 	 * @param WP_REST_Request<array<string, mixed>> $request The request.
-	 * @return array{item: array<string, mixed>}|WP_Error
+	 * @return array<string, mixed>|WP_Error
 	 */
 	public function route_update( WP_REST_Request $request ) {
 		$params = $request->get_params();
@@ -235,7 +253,7 @@ class Redirect extends Filtered {
 				return $this->add_error_details( $result, __LINE__ );
 			}
 
-			return [ 'item' => $redirect->to_json() ];
+			return $this->with_cache_report( [ 'item' => $redirect->to_json() ] );
 		}
 
 		return $this->add_error_details( new WP_Error( 'redirect_update_failed', 'Invalid redirect details' ), __LINE__ );
@@ -245,7 +263,7 @@ class Redirect extends Filtered {
 	 * Perform bulk action on redirects
 	 *
 	 * @param WP_REST_Request<array<string, mixed>> $request The request.
-	 * @return RedirectListResponse|WP_Error
+	 * @return array<string, mixed>|WP_Error
 	 */
 	public function route_bulk( WP_REST_Request $request ) {
 		$params = $request->get_params();
@@ -284,10 +302,15 @@ class Redirect extends Filtered {
 		}
 
 		if ( $this->permission_callback_manage( $request ) ) {
-			return $this->route_list( $request );
+			return $this->with_cache_report( $this->route_list( $request ) );
 		}
 
-		return [ 'items' => [], 'total' => 0 ];
+		return $this->with_cache_report(
+			[
+				'items' => [],
+				'total' => 0,
+			]
+		);
 	}
 
 	/**

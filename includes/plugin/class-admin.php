@@ -70,6 +70,7 @@ class Admin {
 		);
 		add_action( 'redirection_redirect_updated', [ $this, 'set_default_group' ], 10, 2 );
 		Listener::init();
+		SiteHealth::init();
 
 		if ( defined( 'REDIRECTION_FLYING_SOLO' ) && REDIRECTION_FLYING_SOLO ) {
 			add_filter( 'script_loader_src', [ $this, 'flying_solo' ], 10, 2 );

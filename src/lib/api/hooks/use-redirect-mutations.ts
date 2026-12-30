@@ -4,12 +4,14 @@ import { RedirectionApi } from 'lib/api-request';
 import {
 	RedirectItemResponseSchema,
 	RedirectListResponseSchema,
+	CacheReportSchema,
 	type Redirect,
 	type CreateRedirectInput,
 	type UpdateRedirectInput,
 } from 'types';
 import { queryKeys } from '../query-keys';
 import { handleApiError } from '../errors';
+import { getCacheNotice } from '../cache-notice';
 import { getTableResetOnDelete } from '../utils';
 import { useTableStore, useMessageStore } from 'stores';
 
@@ -32,6 +34,7 @@ export function useRedirectCreate(
 				const response = await apiFetch( RedirectionApi.redirect.create( data ) );
 				// API returns a list response after creation
 				const validated = RedirectListResponseSchema.parse( response );
+				addNotice( getCacheNotice( 'Redirect created', validated.cache ) );
 				// Return the first item if available (the newly created one)
 				return validated.items[ 0 ] ?? null;
 			} catch ( error ) {
@@ -41,7 +44,6 @@ export function useRedirectCreate(
 		},
 		onSuccess: () => {
 			decrementProgress();
-			addNotice( 'Redirect created' );
 			queryClient.invalidateQueries( { queryKey: queryKeys.redirects.lists() } );
 		},
 		onError: ( error ) => {
@@ -69,6 +71,7 @@ export function useRedirectUpdate(
 				const { id: redirectId, ...updates } = data;
 				const response = await apiFetch( RedirectionApi.redirect.update( redirectId, updates ) );
 				const validated = RedirectItemResponseSchema.parse( response );
+				addNotice( getCacheNotice( 'Redirect saved', validated.cache ) );
 				return validated.item;
 			} catch ( error ) {
 				decrementProgress();
@@ -77,7 +80,6 @@ export function useRedirectUpdate(
 		},
 		onSuccess: ( data ) => {
 			decrementProgress();
-			addNotice( 'Redirect saved' );
 			queryClient.invalidateQueries( { queryKey: queryKeys.redirects.lists() } );
 			queryClient.invalidateQueries( { queryKey: queryKeys.redirects.detail( data.id ) } );
 		},
@@ -105,6 +107,12 @@ export function useRedirectDelete(
 			try {
 				await queryClient.cancelQueries( { queryKey: queryKeys.redirects.lists() } );
 				const response = await apiFetch( RedirectionApi.bulk.redirect( 'delete', { items }, params ) );
+				addNotice(
+					getCacheNotice(
+						'Redirects deleted',
+						CacheReportSchema.nullish().parse( ( response as any ).cache )
+					)
+				);
 				return response;
 			} catch ( error ) {
 				decrementProgress();
@@ -113,7 +121,6 @@ export function useRedirectDelete(
 		},
 		onSuccess: ( _, variables ) => {
 			decrementProgress();
-			addNotice( 'Redirects deleted' );
 			setRedirectsTable( getTableResetOnDelete( variables.params ) );
 			queryClient.invalidateQueries( { queryKey: queryKeys.redirects.lists() } );
 		},
@@ -143,6 +150,12 @@ export function useRedirectBulkAction(
 			try {
 				await queryClient.cancelQueries( { queryKey: queryKeys.redirects.lists() } );
 				const response = await apiFetch( RedirectionApi.bulk.redirect( action, { items }, {} ) );
+				addNotice(
+					getCacheNotice(
+						`Redirects ${ action }d`,
+						CacheReportSchema.nullish().parse( ( response as any ).cache )
+					)
+				);
 				return response;
 			} catch ( error ) {
 				decrementProgress();
@@ -151,7 +164,6 @@ export function useRedirectBulkAction(
 		},
 		onSuccess: () => {
 			decrementProgress();
-			addNotice( `Redirects ${ action }d` );
 			setRedirectsSelected( [] );
 			queryClient.invalidateQueries( { queryKey: queryKeys.redirects.lists() } );
 		},

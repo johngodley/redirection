@@ -2,6 +2,8 @@ import { __ } from '@wordpress/i18n';
 import { TableRow } from 'component/form-table';
 import { Select, createInterpolateElement } from '@wp-plugin-components';
 import UrlMonitoring from './url-monitor';
+import CacheEnvironmentList from './cache-environment';
+import type { CacheEnvironment } from 'types';
 
 interface Option {
 	value: number | string;
@@ -16,6 +18,7 @@ interface Settings {
 	redirect_cache: number;
 	cache_key: number | boolean;
 	cache_purge: boolean;
+	caches?: CacheEnvironment | undefined;
 	associated_redirect: string;
 	monitor_post: number;
 	monitor_types: string[];
@@ -216,6 +219,7 @@ function UrlOptions( props: UrlOptionsProps ) {
 						{ __( 'Ask caching plugins to clear their caches when redirects change.', 'redirection' ) }
 					</span>
 				</label>
+				<CacheEnvironmentList caches={ settings.caches } />
 			</TableRow>
 		</>
 	);

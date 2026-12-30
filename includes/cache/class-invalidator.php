@@ -38,6 +38,11 @@ class Invalidator {
 	 */
 	private $enabled = null;
 
+	/**
+	 * @var array{urls: string[], full: bool}|null
+	 */
+	private $dispatched = null;
+
 	public static function init(): Invalidator {
 		if ( self::$instance === null ) {
 			self::$instance = new Invalidator();
@@ -169,8 +174,19 @@ class Invalidator {
 		return ! empty( $settings['cache_purge'] );
 	}
 
+	/**
+	 * What the last `flush()` sent to the caches, or null if it sent nothing.
+	 *
+	 * @return array{urls: string[], full: bool}|null
+	 */
+	public function get_dispatched(): ?array {
+		return $this->dispatched;
+	}
+
 	/** @return Result[] */
 	public function flush(): array {
+		$this->dispatched = null;
+
 		if ( ! $this->queued ) {
 			return [];
 		}
@@ -185,6 +201,11 @@ class Invalidator {
 		if ( ! $this->is_enabled() ) {
 			return [];
 		}
+
+		$this->dispatched = [
+			'urls' => $full ? [] : $urls,
+			'full' => $full,
+		];
 
 		$results = [];
 
