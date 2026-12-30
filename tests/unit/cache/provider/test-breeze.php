@@ -33,9 +33,10 @@ class CacheProviderBreezeTest extends TestCase {
 	public function testPurgesEachUrl() {
 		require __DIR__ . '/stub-breeze.php';
 		Functions\expect( 'breeze_varnish_purge_cache' )->once()->with( 'https://example.com/a' );
+		Functions\expect( 'breeze_varnish_purge_cache' )->once()->with( 'https://example.com/b' );
 
-		( new Breeze() )->purge_urls( [ 'https://example.com/a' ] );
+		( new Breeze() )->purge_urls( [ 'https://example.com/a', 'https://example.com/b' ] );
 
-		$this->assertSame( [ [ 'https://example.com/a' ] ], Breeze_CloudFlare_Helper::$purges );
+		$this->assertSame( [ [ 'https://example.com/a', 'https://example.com/b' ] ], Breeze_CloudFlare_Helper::$purges );
 	}
 }

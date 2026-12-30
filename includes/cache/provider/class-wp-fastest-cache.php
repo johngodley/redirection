@@ -37,8 +37,8 @@ class WpFastestCache extends Provider {
 		}
 
 		foreach ( $urls as $url ) {
-			// Query strings are ignored, and it ends the request for anything that looks like directory traversal
-			if ( strpos( $url, '?' ) !== false || strpos( rawurldecode( $url ), '..' ) !== false ) {
+			// Query strings are ignored, only HTML files are deleted, and it ends the request for anything that looks like directory traversal
+			if ( strpos( $url, '?' ) !== false || strpos( rawurldecode( $url ), '..' ) !== false || $this->is_xml( $url ) ) {
 				$this->purge_all();
 
 				return;
@@ -48,5 +48,14 @@ class WpFastestCache extends Provider {
 		foreach ( $urls as $url ) {
 			do_action( 'wpfc_clear_cache_by_url', $url );
 		}
+	}
+
+	/**
+	 * Feeds and XML files are cached as `index.xml`, which a URL purge leaves behind.
+	 */
+	private function is_xml( string $url ): bool {
+		$path = rawurldecode( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+
+		return preg_match( '@/(feed|rdf|rss|rss2|atom)(/|$)|\.(xml|xsl)/?$@i', $path ) === 1;
 	}
 }

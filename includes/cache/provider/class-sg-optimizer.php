@@ -17,7 +17,9 @@ class SgOptimizer extends Provider {
 	}
 
 	public function is_active(): bool {
-		return function_exists( 'sg_cachepress_purge_cache' );
+		// Both of its page caches can be off, such as when it's only used to optimise images
+		return function_exists( 'sg_cachepress_purge_cache' )
+			&& ( ! empty( get_option( 'siteground_optimizer_enable_cache' ) ) || ! empty( get_option( 'siteground_optimizer_file_caching' ) ) );
 	}
 
 	public function purge_all(): void {
@@ -29,6 +31,13 @@ class SgOptimizer extends Provider {
 	}
 
 	public function purge_urls( array $urls ): void {
+		// It refuses to purge a URL from its file cache during cron, which is when this runs
+		if ( ! empty( get_option( 'siteground_optimizer_file_caching' ) ) ) {
+			$this->purge_all();
+
+			return;
+		}
+
 		$home_path = wp_parse_url( home_url( '/' ), PHP_URL_PATH );
 
 		foreach ( $urls as $url ) {

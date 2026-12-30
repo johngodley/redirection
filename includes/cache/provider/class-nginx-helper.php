@@ -35,6 +35,15 @@ class NginxHelper extends Provider {
 			return;
 		}
 
+		// Some of its purge methods drop the query string
+		foreach ( $urls as $url ) {
+			if ( strpos( $url, '?' ) !== false ) {
+				$this->purge_all();
+
+				return;
+			}
+		}
+
 		foreach ( $urls as $url ) {
 			$nginx_purger->purge_url( $url, false );
 		}

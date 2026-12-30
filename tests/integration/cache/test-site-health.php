@@ -3,6 +3,8 @@
 use Redirection\Cache\Registry;
 use Redirection\Plugin\SiteHealth;
 
+require_once __DIR__ . '/../../unit/cache/class-fake-provider.php';
+
 class CacheSiteHealthTest extends WP_UnitTestCase {
 	public function setUp(): void {
 		parent::setUp();
@@ -19,6 +21,17 @@ class CacheSiteHealthTest extends WP_UnitTestCase {
 
 	public function testHealthyByDefault() {
 		$this->assertSame( 'good', ( new SiteHealth() )->test_caches()['status'] );
+	}
+
+	public function testDetectedCacheWithPurgingOffIsRecommended() {
+		Registry::set_providers(
+			[
+				new Redirection_Cache_Fake_Provider( 'fake' ),
+			]
+		);
+		red_set_options( [ 'cache_purge' => false ] );
+
+		$this->assertSame( 'recommended', ( new SiteHealth() )->test_caches()['status'] );
 	}
 
 	public function testUnclearableLayerIsNotAProblemToFix() {

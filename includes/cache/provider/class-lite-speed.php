@@ -23,11 +23,11 @@ class LiteSpeed extends Provider {
 	public function purge_all(): void {
 		if ( class_exists( '\LiteSpeed\Purge' ) && is_callable( [ '\LiteSpeed\Purge', 'purge_all_lscache' ] ) ) {
 			\LiteSpeed\Purge::purge_all_lscache();
-
-			return;
+		} else {
+			do_action( 'litespeed_purge_all' );
 		}
 
-		do_action( 'litespeed_purge_all' );
+		$this->deliver_queued_purge();
 	}
 
 	public function purge_urls( array $urls ): void {
@@ -48,5 +48,25 @@ class LiteSpeed extends Provider {
 		foreach ( $urls as $url ) {
 			$purge->purge_url( $url, false, true );
 		}
+
+		$this->deliver_queued_purge();
+	}
+
+	/**
+	 * A purge is a response header, which cron can't send. Before 7.9.5 it waits in a queue for the next request, so make one.
+	 */
+	private function deliver_queued_purge(): void {
+		if ( ! wp_doing_cron() || ! defined( 'LSCWP_V' ) || version_compare( LSCWP_V, '7.9.5', '>=' ) ) {
+			return;
+		}
+
+		wp_remote_post(
+			admin_url( 'admin-ajax.php' ),
+			[
+				'blocking' => false,
+				'timeout' => 0.01,
+				'sslverify' => apply_filters( 'https_local_ssl_verify', false ),
+			]
+		);
 	}
 }

@@ -55,8 +55,11 @@ class CacheProviderKinstaTest extends TestCase {
 	public function testSendsUrlsWithoutScheme() {
 		$purge = $this->install();
 
-		( new Kinsta() )->purge_urls( [ 'https://example.com/a' ] );
+		( new Kinsta() )->purge_urls( [ 'https://example.com/a', 'https://example.com/b' ] );
 
-		$this->assertSame( [ [ 'https://localhost/immediate', [ 'single|redirection-0' => 'example.com/a' ] ] ], $purge->requests );
+		$this->assertSame( [ [ 'https://localhost/immediate', [
+			'single|redirection-0' => 'example.com/a',
+			'single|redirection-1' => 'example.com/b',
+		] ] ], $purge->requests );
 	}
 }

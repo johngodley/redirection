@@ -43,7 +43,6 @@ class CacheInvalidatorTest extends TestCase {
 				return true;
 			}
 		);
-		Functions\when( 'spawn_cron' )->justReturn( true );
 		Functions\when( 'do_action' )->justReturn( null );
 	}
 
@@ -55,6 +54,10 @@ class CacheInvalidatorTest extends TestCase {
 	}
 
 	private function get_invalidator( array $providers = [], bool $enabled = true ) {
+		if ( $this->getName() !== 'testDispatchStartsCron' ) {
+			Functions\when( 'spawn_cron' )->justReturn( true );
+		}
+
 		Registry::set_providers( $providers );
 
 		$invalidator = Invalidator::init();
@@ -226,6 +229,15 @@ class CacheInvalidatorTest extends TestCase {
 		$this->flush();
 
 		$this->assertNotNull( $working->purged_urls );
+	}
+
+	public function testDispatchStartsCron() {
+		Functions\expect( 'spawn_cron' )->once();
+
+		$invalidator = $this->get_invalidator( [] );
+		$invalidator->queue_url( '/old-page' );
+		$invalidator->dispatch();
+		$invalidator->dispatch();
 	}
 
 	public function testDispatchDoesNotPurge() {

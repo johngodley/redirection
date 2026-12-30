@@ -13,10 +13,22 @@ class CacheReportApiTest extends Redirection_Api_Test {
 		$this->setNonce();
 	}
 
+	/**
+	 * A missing `cache` must not pass as null, as warnings are silenced in these tests.
+	 */
+	private function assertCreatedWithoutReport() {
+		$data = $this->create();
+
+		// The list is empty for users who can't manage redirects, so check the database
+		$this->assertSame( 1, \Red_Item::get_filtered( [] )['total'] );
+		$this->assertArrayHasKey( 'cache', $data );
+		$this->assertNull( $data['cache'] );
+	}
+
 	private function create() {
 		$group = Red_Group::create( 'cache report', 1 );
 
-		return $this->callApi(
+		$response = $this->callApi(
 			'redirect',
 			[
 				'url' => '/cache-report',
@@ -26,7 +38,11 @@ class CacheReportApiTest extends Redirection_Api_Test {
 				'group_id' => $group->get_id(),
 			],
 			'POST'
-		)->data;
+		);
+
+		$this->assertSame( 200, $response->status );
+
+		return $response->data;
 	}
 
 	public function testCreateReturnsReport() {
@@ -47,13 +63,13 @@ class CacheReportApiTest extends Redirection_Api_Test {
 	public function testReportIsHiddenWithoutManageRights() {
 		add_filter( 'redirection_capability_check', fn( $capability, $name ) => $name === Redirection_Capabilities::CAP_REDIRECT_MANAGE ? 'do_not_allow' : $capability, 10, 2 );
 
-		$this->assertNull( $this->create()['cache'] );
+		$this->assertCreatedWithoutReport();
 	}
 
 	public function testDisabledSettingReturnsNull() {
 		red_set_options( [ 'cache_purge' => false ] );
 
-		$this->assertNull( $this->create()['cache'] );
+		$this->assertCreatedWithoutReport();
 	}
 
 	public function testSettingsDescribeTheEnvironment() {

@@ -25,8 +25,19 @@ class CacheProviderWpRocketTest extends TestCase {
 	}
 
 	public function testPurgesUrlsTogether() {
+		Functions\when( 'home_url' )->justReturn( 'https://example.com' );
+		Functions\when( 'untrailingslashit' )->alias( fn( $value ) => rtrim( $value, '/' ) );
+		Functions\expect( 'rocket_clean_files' )->once()->with( [ 'https://example.com/a', 'https://example.com/b' ] );
+
+		( new WpRocket() )->purge_urls( [ 'https://example.com/a', 'https://example.com/b' ] );
+	}
+
+	public function testHomePageIsNotPurgedAsAFile() {
+		Functions\when( 'home_url' )->justReturn( 'https://example.com' );
+		Functions\when( 'untrailingslashit' )->alias( fn( $value ) => rtrim( $value, '/' ) );
+		Functions\expect( 'rocket_clean_home' )->once();
 		Functions\expect( 'rocket_clean_files' )->once()->with( [ 'https://example.com/a' ] );
 
-		( new WpRocket() )->purge_urls( [ 'https://example.com/a' ] );
+		( new WpRocket() )->purge_urls( [ 'https://example.com/', 'https://example.com', 'https://example.com/a' ] );
 	}
 }

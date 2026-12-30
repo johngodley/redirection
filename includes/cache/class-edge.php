@@ -31,18 +31,20 @@ class Edge {
 	}
 
 	/**
-	 * @param array{header: string, plugin?: string} $layer Layer details.
+	 * @param array{headers: string[], plugin?: string} $layer Layer details.
 	 */
 	private static function is_present( array $layer ): bool {
-		if ( isset( $_SERVER[ $layer['header'] ] ) ) {
-			return true;
+		foreach ( $layer['headers'] as $header ) {
+			if ( isset( $_SERVER[ $header ] ) ) {
+				return true;
+			}
 		}
 
 		return isset( $layer['plugin'] ) && class_exists( $layer['plugin'] );
 	}
 
 	/**
-	 * @return array<string, array{name: string, header: string, plugin?: string, covered_by: string[], advice: string}>
+	 * @return array<string, array{name: string, headers: string[], plugin?: string, covered_by: string[], advice: string}>
 	 */
 	private static function get_layers(): array {
 		$generic = __( 'Redirection does not clear this cache directly. If no caching plugin clears it for you, and an old page is still shown, purge that URL in your provider’s control panel.', 'redirection' );
@@ -50,38 +52,39 @@ class Edge {
 		return [
 			'cloudflare' => [
 				'name' => 'Cloudflare',
-				'header' => 'HTTP_CF_RAY',
+				'headers' => [ 'HTTP_CF_RAY' ],
 				'plugin' => '\Cloudflare\APO\WordPress\Hooks',
 				'covered_by' => [ 'kinsta' ],
 				'advice' => __( 'Redirection does not clear Cloudflare, as that would empty your whole zone. Cloudflare does not cache pages by default. If you use "Cache Everything" or APO, purge the affected pages in the Cloudflare dashboard under Caching, Custom Purge.', 'redirection' ),
 			],
 			'varnish' => [
 				'name' => 'Varnish',
-				'header' => 'HTTP_X_VARNISH',
+				'headers' => [ 'HTTP_X_VARNISH' ],
 				'covered_by' => [ 'breeze', 'wp-engine' ],
 				'advice' => $generic,
 			],
 			'fastly' => [
 				'name' => 'Fastly',
-				'header' => 'HTTP_FASTLY_CLIENT_IP',
+				'headers' => [ 'HTTP_FASTLY_CLIENT_IP' ],
 				'covered_by' => [],
 				'advice' => $generic,
 			],
 			'cloudfront' => [
 				'name' => 'Amazon CloudFront',
-				'header' => 'HTTP_X_AMZ_CF_ID',
+				'headers' => [ 'HTTP_X_AMZ_CF_ID' ],
 				'covered_by' => [],
 				'advice' => $generic,
 			],
 			'sucuri' => [
 				'name' => 'Sucuri',
-				'header' => 'HTTP_X_SUCURI_CLIENTIP',
+				'headers' => [ 'HTTP_X_SUCURI_CLIENTIP' ],
 				'covered_by' => [],
 				'advice' => $generic,
 			],
 			'litespeed-server' => [
 				'name' => 'LiteSpeed server cache',
-				'header' => 'X-LSCACHE',
+				// Set by a LiteSpeed server, or sent by a LiteSpeed proxy
+				'headers' => [ 'X-LSCACHE', 'HTTP_X_LSCACHE' ],
 				'covered_by' => [ 'litespeed' ],
 				'advice' => __( 'Install the LiteSpeed Cache plugin so that Redirection can clear the server cache.', 'redirection' ),
 			],

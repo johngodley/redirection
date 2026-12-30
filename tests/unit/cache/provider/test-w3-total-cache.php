@@ -26,7 +26,8 @@ class CacheProviderW3TotalCacheTest extends TestCase {
 
 	public function testPurgesEachUrl() {
 		Functions\expect( 'w3tc_flush_url' )->once()->with( 'https://example.com/a' );
+		Functions\expect( 'w3tc_flush_url' )->once()->with( 'https://example.com/b' );
 
-		( new W3TotalCache() )->purge_urls( [ 'https://example.com/a' ] );
+		( new W3TotalCache() )->purge_urls( [ 'https://example.com/a', 'https://example.com/b' ] );
 	}
 }

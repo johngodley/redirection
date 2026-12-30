@@ -28,7 +28,8 @@ class CacheProviderCacheEnablerTest extends TestCase {
 	public function testPurgesEachUrl() {
 		add_action( 'cache_enabler_clear_page_cache_by_url', '__return_true' );
 		Actions\expectDone( 'cache_enabler_clear_page_cache_by_url' )->once()->with( 'https://example.com/a' );
+		Actions\expectDone( 'cache_enabler_clear_page_cache_by_url' )->once()->with( 'https://example.com/b' );
 
-		( new CacheEnabler() )->purge_urls( [ 'https://example.com/a' ] );
+		( new CacheEnabler() )->purge_urls( [ 'https://example.com/a', 'https://example.com/b' ] );
 	}
 }

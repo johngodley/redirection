@@ -64,6 +64,7 @@ class CacheReportTest extends WP_UnitTestCase {
 		Invalidator::init()->queue_full();
 		Report::dispatch();
 
+		$this->assertNotFalse( wp_next_scheduled( Invalidator::HOOK, [ [] ] ) );
 		do_action_ref_array( Invalidator::HOOK, [ [] ] );
 
 		$this->assertSame( 1, $this->provider->purges );

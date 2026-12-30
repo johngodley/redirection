@@ -30,8 +30,9 @@ class CacheProviderWpFastestCacheTest extends TestCase {
 		Functions\expect( 'wpfc_clear_all_cache' )->never();
 		add_action( 'wpfc_clear_cache_by_url', '__return_true' );
 		Actions\expectDone( 'wpfc_clear_cache_by_url' )->once()->with( 'https://example.com/a' );
+		Actions\expectDone( 'wpfc_clear_cache_by_url' )->once()->with( 'https://example.com/b' );
 
-		( new WpFastestCache() )->purge_urls( [ 'https://example.com/a' ] );
+		( new WpFastestCache() )->purge_urls( [ 'https://example.com/a', 'https://example.com/b' ] );
 	}
 
 	public function testVersionWithoutUrlPurgeClearsEverything() {
@@ -57,6 +58,9 @@ class CacheProviderWpFastestCacheTest extends TestCase {
 			'query' => [ 'https://example.com/a?b=1', false ],
 			'dots' => [ 'https://example.com/coming-soon...', false ],
 			'encoded dots' => [ 'https://example.com/a%2E%2e', false ],
+			'feed' => [ 'https://example.com/feed/', false ],
+			'comment feed' => [ 'https://example.com/post/feed/atom', false ],
+			'xml' => [ 'https://example.com/sitemap.xml', false ],
 			'varnish' => [ 'https://example.com/a', [ 'server' => '127.0.0.1' ] ],
 		];
 	}
