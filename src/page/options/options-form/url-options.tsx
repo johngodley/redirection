@@ -15,6 +15,7 @@ interface Settings {
 	auto_target: string;
 	redirect_cache: number;
 	cache_key: number | boolean;
+	cache_purge: boolean;
 	associated_redirect: string;
 	monitor_post: number;
 	monitor_types: string[];
@@ -52,7 +53,7 @@ const expireTimes = (): Option[] => [
 
 function UrlOptions( props: UrlOptionsProps ) {
 	const { settings, onChange, getLink, groups, postTypes } = props;
-	const { flag_case, flag_trailing, flag_query, auto_target, redirect_cache, cache_key } = settings;
+	const { flag_case, flag_trailing, flag_query, auto_target, redirect_cache, cache_key, cache_purge } = settings;
 
 	return (
 		<>
@@ -198,6 +199,21 @@ function UrlOptions( props: UrlOptionsProps ) {
 							'(beta) Enable caching of redirects via WordPress object cache. Can improve performance. Requires an object cache.',
 							'redirection'
 						) }
+					</span>
+				</label>
+			</TableRow>
+			<TableRow title={ __( 'Third-party Caches', 'redirection' ) } url={ getLink( 'options', 'cache' ) }>
+				<input
+					id="url-options-cache-purge"
+					type="checkbox"
+					name="cache_purge"
+					onChange={ onChange }
+					checked={ !! cache_purge }
+				/>
+				&nbsp;
+				<label htmlFor="url-options-cache-purge">
+					<span className="sub">
+						{ __( 'Ask caching plugins to clear their caches when redirects change.', 'redirection' ) }
 					</span>
 				</label>
 			</TableRow>
