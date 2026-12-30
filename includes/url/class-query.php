@@ -112,36 +112,109 @@ class Query {
 	/**
 	 * Pass query params from one URL to another URL, ignoring any params that already exist on the target.
 	 *
+	 * The params are passed on with the names, array keys, and order they were requested with. This deliberately
+	 * doesn't use the parsed params used for matching, which don't keep those.
+	 *
 	 * @param string      $target_url The target URL to add params to.
 	 * @param string      $requested_url The source URL to pass params from.
 	 * @param SourceFlags $flags Any URL flags.
 	 * @return string URL, modified or not.
 	 */
 	public static function add_to_target( $target_url, $requested_url, SourceFlags $flags ) {
-		if ( $flags->is_query_pass() && $target_url !== '' ) {
-			$source_query = new Query( $target_url, $flags );
-			$request_query = new Query( $requested_url, $flags );
-
-			// Now add any remaining params
-			$query_diff = $source_query->get_query_diff( $source_query->original_query, $request_query->original_query );
-			$request_diff = $request_query->get_query_diff( $request_query->original_query, $source_query->original_query );
-
-			foreach ( $request_diff as $key => $value ) {
-				$query_diff[ $key ] = $value;
-			}
-
-			// Remove any params from $source that are present in $request - we dont allow
-			// predefined params to be overridden
-			foreach ( array_keys( $query_diff ) as $key ) {
-				if ( isset( $source_query->original_query[ $key ] ) ) {
-					unset( $query_diff[ $key ] );
-				}
-			}
-
-			return self::build_url( $target_url, $query_diff );
+		if ( ! $flags->is_query_pass() || $target_url === '' ) {
+			return $target_url;
 		}
 
-		return $target_url;
+		// Params on the target can't be overridden. For arrays this covers the whole array
+		$existing = [];
+		wp_parse_str( self::get_query_string( explode( '#', $target_url, 2 )[0] ), $existing );
+
+		$query = [];
+		foreach ( self::split_query( $requested_url ) as $param ) {
+			// Compare names as PHP will read them, where `a[0]` is `a`, and `a.b` is the same as `a_b`
+			$read_as = [];
+			wp_parse_str( urlencode( $param[0] ), $read_as );
+
+			if ( count( array_intersect_key( $read_as, $existing ) ) > 0 ) {
+				continue;
+			}
+
+			// Only empty and numeric array brackets are left as they are. Anything else stays encoded, so a requested name
+			// such as `a[userid]` can't be run as a shortcode when the target is transformed
+			$pair = (string) preg_replace( '@%5B(\d*)%5D@', '[$1]', urlencode( $param[0] ) );
+
+			if ( isset( $param[1] ) ) {
+				$pair .= '=' . urlencode( $param[1] );
+			}
+
+			$query[] = $pair;
+		}
+
+		return self::append_query( $target_url, str_replace( '%252B', '+', implode( '&', $query ) ) );
+	}
+
+	/**
+	 * Get everything after the `?` in a URL
+	 *
+	 * @param string $url URL.
+	 * @return string
+	 */
+	private static function get_query_string( $url ) {
+		$qpos = strpos( $url, '?' );
+
+		return $qpos === false ? '' : substr( $url, $qpos + 1 );
+	}
+
+	/**
+	 * Split the query of a URL into decoded name and value pairs, in order. A param without a value has no second item.
+	 *
+	 * @param string $url URL.
+	 * @return list<array{0: string, 1?: string}>
+	 */
+	private static function split_query( $url ) {
+		// Split on the same characters as PHP, which a server can change from the default of `&`
+		$configured = (string) ini_get( 'arg_separator.input' );
+		$separators = $configured === '' ? '&' : $configured;
+		$parts = preg_split( '/[' . preg_quote( $separators, '/' ) . ']/', self::get_query_string( $url ) );
+
+		$params = [];
+		foreach ( $parts === false ? [] : $parts as $part ) {
+			$pair = explode( '=', $part, 2 );
+			$name = urldecode( $pair[0] );
+
+			if ( $name !== '' ) {
+				$params[] = isset( $pair[1] ) ? [ $name, urldecode( $pair[1] ) ] : [ $name ];
+			}
+		}
+
+		return $params;
+	}
+
+	/**
+	 * Append an encoded query string to a URL, keeping any fragment at the end
+	 *
+	 * @param string $url Base URL.
+	 * @param string $query Query string, without a leading `?`.
+	 * @return string
+	 */
+	private static function append_query( $url, $query ) {
+		if ( $query === '' ) {
+			return $url;
+		}
+
+		// Get any fragment
+		$target_fragment = wp_parse_url( $url, PHP_URL_FRAGMENT );
+
+		// If we have a fragment we need to ensure it comes after the query parameters, not before
+		if ( is_string( $target_fragment ) ) {
+			// Remove fragment
+			$url = str_replace( '#' . $target_fragment, '', $url );
+
+			// Add to the end of the query
+			$query .= '#' . $target_fragment;
+		}
+
+		return $url . ( strpos( $url, '?' ) === false ? '?' : '&' ) . $query;
 	}
 
 	/**
@@ -177,25 +250,7 @@ class Query {
 			}
 		}
 
-		$query = str_replace( '%252B', '+', $query );
-
-		if ( $query !== '' ) {
-			// Get any fragment
-			$target_fragment = wp_parse_url( $url, PHP_URL_FRAGMENT );
-
-			// If we have a fragment we need to ensure it comes after the query parameters, not before
-			if ( is_string( $target_fragment ) ) {
-				// Remove fragment
-				$url = str_replace( '#' . $target_fragment, '', $url );
-
-				// Add to the end of the query
-				$query .= '#' . $target_fragment;
-			}
-
-			return $url . ( strpos( $url, '?' ) === false ? '?' : '&' ) . $query;
-		}
-
-		return $url;
+		return self::append_query( $url, str_replace( '%252B', '+', $query ) );
 	}
 
 	/**
