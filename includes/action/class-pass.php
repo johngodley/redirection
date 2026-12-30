@@ -2,6 +2,8 @@
 
 namespace Redirection\Action;
 
+use Redirection\Url\Query;
+
 /**
  * A 'pass through' action. Matches a rewrite rather than a redirect, and uses PHP to fetch data from a remote URL.
  */
@@ -36,7 +38,7 @@ class Pass extends Url {
 			$_SERVER['PATH_INFO'] = $target;
 
 			// Take the query params in the target and make them the params for this request
-			parse_str( $query_string, $_GET );
+			parse_str( Query::until_null_byte( $query_string ), $_GET );
 		}
 	}
 
