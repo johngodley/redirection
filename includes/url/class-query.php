@@ -299,7 +299,8 @@ class Query {
 		$query = $this->get_query_after( $url );
 		$internal = $this->parse_str( $query );
 
-		wp_parse_str( $query ? $query : '', $params );
+		// A query of just `0` is treated as empty
+		wp_parse_str( self::until_null_byte( $query ? $query : '' ), $params );
 
 		// For exactness and due to the way parse_str works we go through and check any query param without a value
 		foreach ( $params as $key => $value ) {
@@ -330,6 +331,19 @@ class Query {
 	}
 
 	/**
+	 * Cut a string at the first null byte, ready to be given to `parse_str`.
+	 *
+	 * A requested `%00` becomes a null byte when the URL is decoded. PHP 8.6 throws an error when `parse_str` is given
+	 * one, while older versions ignored everything from that point. This keeps the older behaviour.
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	public static function until_null_byte( $text ) {
+		return explode( "\0", $text, 2 )[0];
+	}
+
+	/**
 	 * A replacement for parse_str, which behaves oddly in some situations (spaces and no param value)
 	 *
 	 * TODO: use this in preference to parse_str
@@ -350,7 +364,7 @@ class Query {
 			$param = explode( '=', $part );
 			$parse_str = [];
 
-			wp_parse_str( $part, $parse_str );
+			wp_parse_str( self::until_null_byte( $part ), $parse_str );
 
 			$params[] = [
 				'name' => str_replace( [ '[', ']', '%5B', '%5D' ], '', str_replace( '+', ' ', $param[0] ) ),
