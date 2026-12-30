@@ -12,13 +12,7 @@ export const CacheEnvironmentSchema = z.object( {
 } );
 
 export const CacheReportSchema = z.object( {
-	results: z.array(
-		z.object( {
-			id: z.string(),
-			name: z.string(),
-			status: z.enum( [ 'purged-urls', 'purged-all', 'failed' ] ),
-		} )
-	),
+	caches: z.array( z.object( { id: z.string(), name: z.string() } ) ),
 	layers: z.array( CacheLayerSchema ),
 	urls: z.array( z.string() ),
 	full: z.boolean(),

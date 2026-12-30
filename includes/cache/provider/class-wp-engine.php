@@ -20,13 +20,11 @@ class WpEngine extends Provider {
 		return class_exists( '\WpeCommon' ) && is_callable( [ '\WpeCommon', 'purge_varnish_cache' ] );
 	}
 
-	public function purge_all(): bool {
+	public function purge_all(): void {
 		if ( ! class_exists( '\WpeCommon' ) || ! is_callable( [ '\WpeCommon', 'purge_varnish_cache' ] ) ) {
-			return false;
+			return;
 		}
 
 		\WpeCommon::purge_varnish_cache();
-
-		return true;
 	}
 }

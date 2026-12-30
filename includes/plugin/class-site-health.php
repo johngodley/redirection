@@ -3,7 +3,6 @@
 namespace Redirection\Plugin;
 
 use Redirection\Cache\Report;
-use Redirection\Cache\Result;
 use Redirection\Settings\Settings;
 
 /**
@@ -35,31 +34,31 @@ class SiteHealth {
 	 */
 	public function test_caches(): array {
 		$environment = Report::get_environment();
-		$last = Report::get_last();
 		$settings = Settings::get();
-		$problems = [];
+		$disabled = ! $settings['cache_purge'] && count( $environment['detected'] ) > 0;
+		$text = [];
 
-		if ( ! $settings['cache_purge'] && count( $environment['detected'] ) > 0 ) {
-			$problems[] = __( 'Clearing third-party caches is turned off in Redirection’s options.', 'redirection' );
+		if ( $disabled ) {
+			$text[] = __( 'Clearing third-party caches is turned off in Redirection’s options.', 'redirection' );
 		}
 
-		foreach ( $last['results'] ?? [] as $result ) {
-			if ( $result['status'] === Result::FAILED ) {
-				/* translators: %s: cache name */
-				$problems[] = sprintf( __( 'The last attempt to clear %s failed.', 'redirection' ), $result['name'] );
-			}
-		}
-
+		// Shown for information. The site owner can't make these go away, so they aren't a problem to fix
 		foreach ( $environment['layers'] as $layer ) {
-			$problems[] = $layer['name'] . ': ' . $layer['advice'];
+			$text[] = $layer['name'] . ': ' . $layer['advice'];
 		}
 
-		$healthy = count( $problems ) === 0;
-		$text = $healthy ? [ __( 'Redirection found no cache that it cannot clear.', 'redirection' ) ] : $problems;
+		if ( $disabled ) {
+			$label = __( 'Some caches may show old redirects', 'redirection' );
+		} elseif ( count( $text ) > 0 ) {
+			$label = __( 'Some caches may need to be cleared by hand', 'redirection' );
+		} else {
+			$label = __( 'Redirect changes reach your caches', 'redirection' );
+			$text[] = __( 'Redirection found no cache that it cannot clear.', 'redirection' );
+		}
 
 		return [
-			'label' => $healthy ? __( 'Redirect changes reach your caches', 'redirection' ) : __( 'Some caches may show old redirects', 'redirection' ),
-			'status' => $healthy ? 'good' : 'recommended',
+			'label' => $label,
+			'status' => $disabled ? 'recommended' : 'good',
 			'badge' => [
 				'label' => __( 'Performance', 'redirection' ),
 				'color' => 'blue',
@@ -77,22 +76,14 @@ class SiteHealth {
 	 */
 	public function debug_information( array $info ): array {
 		$environment = Report::get_environment();
-		$last = Report::get_last();
 		$settings = Settings::get();
-		$history = 'Never';
-
-		if ( $last !== null ) {
-			$results = array_map( fn( $result ) => $result['name'] . '=' . $result['status'], $last['results'] );
-			$history = gmdate( 'c', $last['time'] ) . ' ' . ( $last['full'] ? 'full' : $last['urls'] . ' URLs' ) . ' ' . implode( ', ', $results );
-		}
-
 		$fields = [
 			'cache_purge' => [ 'Clear third-party caches', $settings['cache_purge'] ? 'On' : 'Off' ],
 			'detected' => [ 'Detected caches', implode( ', ', array_column( $environment['detected'], 'name' ) ) ],
 			'layers' => [ 'Uncleared layers', implode( ', ', array_column( $environment['layers'], 'name' ) ) ],
 			'redirect_cache' => [ 'HTTP cache header (hours)', (string) $settings['redirect_cache'] ],
 			'object_cache' => [ 'Redirect object cache', ( $settings['cache_key'] > 0 ? 'On' : 'Off' ) . ( wp_using_ext_object_cache() ? ', persistent' : ', not persistent' ) ],
-			'last' => [ 'Last purge', $history ],
+			'wp_cron' => [ 'WP-Cron', defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ? 'Disabled' : 'Enabled' ],
 		];
 
 		$info['redirection-cache'] = [

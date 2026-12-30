@@ -15,6 +15,7 @@ use Redirection\Request\Request;
 use Redirection\Core\Fixer;
 use Redirection\Core\Capabilities;
 use Redirection\Settings\Settings;
+use Redirection\Cache\Invalidator;
 use Redirection\Cache\Listener;
 use WP_Error;
 
@@ -106,6 +107,7 @@ class Admin {
 		Database::apply_to_sites(
 			function () {
 				Flusher::clear();
+				wp_unschedule_hook( Invalidator::HOOK );
 			}
 		);
 	}

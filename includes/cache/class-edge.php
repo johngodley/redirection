@@ -45,7 +45,7 @@ class Edge {
 	 * @return array<string, array{name: string, header: string, plugin?: string, covered_by: string[], advice: string}>
 	 */
 	private static function get_layers(): array {
-		$generic = __( 'Redirection cannot clear this cache. If an old page is still shown, purge that URL in your provider’s control panel.', 'redirection' );
+		$generic = __( 'Redirection does not clear this cache directly. If no caching plugin clears it for you, and an old page is still shown, purge that URL in your provider’s control panel.', 'redirection' );
 
 		return [
 			'cloudflare' => [
@@ -81,7 +81,7 @@ class Edge {
 			],
 			'litespeed-server' => [
 				'name' => 'LiteSpeed server cache',
-				'header' => 'HTTP_X_LSCACHE',
+				'header' => 'X-LSCACHE',
 				'covered_by' => [ 'litespeed' ],
 				'advice' => __( 'Install the LiteSpeed Cache plugin so that Redirection can clear the server cache.', 'redirection' ),
 			],

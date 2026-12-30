@@ -45,7 +45,7 @@ class CacheEdgeTest extends TestCase {
 			[ 'HTTP_FASTLY_CLIENT_IP', 'fastly' ],
 			[ 'HTTP_X_AMZ_CF_ID', 'cloudfront' ],
 			[ 'HTTP_X_SUCURI_CLIENTIP', 'sucuri' ],
-			[ 'HTTP_X_LSCACHE', 'litespeed-server' ],
+			[ 'X-LSCACHE', 'litespeed-server' ],
 		];
 	}
 

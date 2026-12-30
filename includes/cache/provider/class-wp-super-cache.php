@@ -20,42 +20,39 @@ class WpSuperCache extends Provider {
 		return function_exists( 'wp_cache_clear_cache' );
 	}
 
-	public function supports_url_purge(): bool {
-		return true;
-	}
-
-	public function purge_all(): bool {
+	public function purge_all(): void {
 		if ( ! function_exists( 'wp_cache_clear_cache' ) ) {
-			return false;
+			return;
 		}
 
 		wp_cache_clear_cache( is_multisite() ? get_current_blog_id() : 0 );
-
-		return true;
 	}
 
-	public function purge_urls( array $urls ): bool {
+	public function purge_urls( array $urls ): void {
 		if ( ! function_exists( 'wpsc_delete_url_cache' ) ) {
-			return false;
+			$this->purge_all();
+
+			return;
 		}
 
+		// WP Super Cache finds the files by removing the home URL, so the scheme must match
+		$scheme = wp_parse_url( get_option( 'home' ), PHP_URL_SCHEME );
+		$scheme = is_string( $scheme ) ? $scheme : null;
 		$slashed = [];
 
 		foreach ( $urls as $url ) {
 			// WP Super Cache cannot delete a single URL with a query string
 			if ( strpos( $url, '?' ) !== false ) {
-				return $this->purge_all();
+				$this->purge_all();
+
+				return;
 			}
 
-			$slashed[] = rtrim( $url, '/' ) . '/';
+			$slashed[] = rtrim( set_url_scheme( $url, $scheme ), '/' ) . '/';
 		}
-
-		$result = true;
 
 		foreach ( array_unique( $slashed ) as $url ) {
-			$result = wpsc_delete_url_cache( $url ) && $result;
+			wpsc_delete_url_cache( $url );
 		}
-
-		return $result;
 	}
 }

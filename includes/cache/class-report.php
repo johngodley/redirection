@@ -3,57 +3,28 @@
 namespace Redirection\Cache;
 
 /**
- * Describe the caches on this site and what happened to them.
+ * Describe the caches on this site.
  */
 class Report {
-	const OPTION = 'redirection_cache_last';
-
 	/**
-	 * Purge anything queued, record the outcome, and describe it.
+	 * Schedule a purge of anything queued, and describe it.
 	 *
 	 * @return array<string, mixed>|null
 	 */
 	public static function dispatch(): ?array {
-		$invalidator = Invalidator::init();
-		$results = $invalidator->flush();
-		$dispatched = $invalidator->get_dispatched();
+		$scheduled = Invalidator::init()->dispatch();
 
-		if ( $dispatched === null ) {
+		if ( $scheduled === null ) {
 			return null;
 		}
 
-		$summary = [];
-		$cleared = [];
-
-		foreach ( $results as $result ) {
-			$json = $result->to_json();
-			$summary[] = [
-				'id' => $json['id'],
-				'name' => $json['name'],
-				'status' => $json['status'],
-			];
-
-			if ( $result->get_status() !== Result::FAILED ) {
-				$cleared[] = $result->get_id();
-			}
-		}
-
-		update_option(
-			self::OPTION,
-			[
-				'time' => time(),
-				'full' => $dispatched['full'],
-				'urls' => count( $dispatched['urls'] ),
-				'results' => $summary,
-			],
-			false
-		);
+		$environment = self::get_environment();
 
 		return [
-			'results' => $summary,
-			'layers' => Edge::get_uncovered( $cleared ),
-			'urls' => $dispatched['urls'],
-			'full' => $dispatched['full'],
+			'caches' => $environment['detected'],
+			'layers' => $environment['layers'],
+			'urls' => $scheduled['urls'],
+			'full' => $scheduled['full'],
 		];
 	}
 
@@ -62,26 +33,25 @@ class Report {
 	 */
 	public static function get_environment(): array {
 		$detected = [];
+		$layers = [];
 
-		foreach ( Registry::get_active() as $provider ) {
-			$detected[] = [
-				'id' => $provider->get_id(),
-				'name' => $provider->get_name(),
-			];
+		// Third-party providers must not break saving a redirect
+		try {
+			foreach ( Registry::get_active() as $provider ) {
+				$detected[] = [
+					'id' => $provider->get_id(),
+					'name' => $provider->get_name(),
+				];
+			}
+
+			$layers = Edge::get_uncovered( array_column( $detected, 'id' ) );
+		} catch ( \Throwable $e ) {
+			unset( $e );
 		}
 
 		return [
 			'detected' => $detected,
-			'layers' => Edge::get_uncovered( array_column( $detected, 'id' ) ),
+			'layers' => $layers,
 		];
-	}
-
-	/**
-	 * @return array<string, mixed>|null
-	 */
-	public static function get_last(): ?array {
-		$last = get_option( self::OPTION );
-
-		return is_array( $last ) ? $last : null;
 	}
 }

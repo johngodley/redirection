@@ -24,27 +24,22 @@ class Kinsta extends Provider {
 		return ! function_exists( 'Kinsta\KMP\is_autopurge_enabled' ) || \Kinsta\KMP\is_autopurge_enabled();
 	}
 
-	public function supports_url_purge(): bool {
-		return true;
-	}
-
-	public function purge_all(): bool {
+	public function purge_all(): void {
 		$purge = $this->get_purge();
 
-		if ( $purge === null || ! method_exists( $purge, 'purge_complete_caches' ) ) {
-			return false;
+		// Only the page cache. `purge_complete_caches` also empties the object cache, and runs once per request
+		if ( $purge !== null && method_exists( $purge, 'purge_complete_site_cache' ) ) {
+			$purge->purge_complete_site_cache();
 		}
-
-		$purge->purge_complete_caches();
-
-		return true;
 	}
 
-	public function purge_urls( array $urls ): bool {
+	public function purge_urls( array $urls ): void {
 		$purge = $this->get_purge();
 
 		if ( $purge === null || ! method_exists( $purge, 'send_cache_purge_request' ) || empty( $purge->kinsta_cache->config['immediate_path'] ) ) {
-			return false;
+			$this->purge_all();
+
+			return;
 		}
 
 		$body = [];
@@ -53,9 +48,7 @@ class Kinsta extends Provider {
 			$body[ 'single|redirection-' . $index ] = (string) preg_replace( '@^https?://@i', '', $url );
 		}
 
-		$response = $purge->send_cache_purge_request( $purge->kinsta_cache->config['immediate_path'], $body );
-
-		return $response['error_code'] === 0 && $response['response_code'] >= 200 && $response['response_code'] < 300;
+		$purge->send_cache_purge_request( $purge->kinsta_cache->config['immediate_path'], $body );
 	}
 
 	/**

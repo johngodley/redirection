@@ -24,21 +24,14 @@ abstract class Provider {
 	/**
 	 * Purge all cached content.
 	 */
-	abstract public function purge_all(): bool;
+	abstract public function purge_all(): void;
 
 	/**
-	 * Check whether individual URLs can be purged.
-	 */
-	public function supports_url_purge(): bool {
-		return false;
-	}
-
-	/**
-	 * Purge specific URLs.
+	 * Purge specific URLs. Caches that can't do this purge everything.
 	 *
 	 * @param string[] $urls Absolute URLs.
 	 */
-	public function purge_urls( array $urls ): bool {
-		return false;
+	public function purge_urls( array $urls ): void {
+		$this->purge_all();
 	}
 }

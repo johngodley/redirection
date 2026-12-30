@@ -20,29 +20,19 @@ class CacheEnabler extends Provider {
 		return (bool) has_action( 'cache_enabler_clear_site_cache' );
 	}
 
-	public function supports_url_purge(): bool {
-		return true;
-	}
-
-	public function purge_all(): bool {
-		if ( ! has_action( 'cache_enabler_clear_site_cache' ) ) {
-			return false;
-		}
-
+	public function purge_all(): void {
 		do_action( 'cache_enabler_clear_site_cache' );
-
-		return true;
 	}
 
-	public function purge_urls( array $urls ): bool {
+	public function purge_urls( array $urls ): void {
 		if ( ! has_action( 'cache_enabler_clear_page_cache_by_url' ) ) {
-			return false;
+			$this->purge_all();
+
+			return;
 		}
 
 		foreach ( $urls as $url ) {
 			do_action( 'cache_enabler_clear_page_cache_by_url', $url );
 		}
-
-		return true;
 	}
 }

@@ -2,21 +2,16 @@ import { __, sprintf } from '@wordpress/i18n';
 import type { CacheReport } from 'types';
 
 /**
- * Add what happened to the caches to a success message.
+ * Add a cache flush to a success message. The flush runs in the background, so its outcome isn't known.
  *
- * @param message What was done.
- * @param report  What happened to the caches.
+ * @param message What was done, already translated.
+ * @param report  What was scheduled.
  */
 export function getCacheNotice( message: string, report?: CacheReport | null ): string {
-	if ( ! report || report.results.length === 0 ) {
+	if ( ! report || report.caches.length === 0 ) {
 		return message;
 	}
 
-	const format = report.results.some( ( result ) => result.status === 'failed' )
-		? // translators: %s: what was done, such as 'Redirect saved'
-		  __( '%s, but cache flush failed', 'redirection' )
-		: // translators: %s: what was done, such as 'Redirect saved'
-		  __( '%s & cache flushed', 'redirection' );
-
-	return sprintf( format, message );
+	// translators: %s: what was done, such as 'Redirect saved'
+	return sprintf( __( '%s & cache flushed', 'redirection' ), message );
 }

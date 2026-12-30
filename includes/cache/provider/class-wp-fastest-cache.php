@@ -20,28 +20,33 @@ class WpFastestCache extends Provider {
 		return function_exists( 'wpfc_clear_all_cache' );
 	}
 
-	public function supports_url_purge(): bool {
-		return true;
-	}
-
-	public function purge_all(): bool {
+	public function purge_all(): void {
 		if ( ! function_exists( 'wpfc_clear_all_cache' ) ) {
-			return false;
+			return;
 		}
 
-		// An array is only returned when clearing has been disabled
-		return ! is_array( wpfc_clear_all_cache() );
+		wpfc_clear_all_cache();
 	}
 
-	public function purge_urls( array $urls ): bool {
-		if ( ! has_action( 'wpfc_clear_cache_by_url' ) ) {
-			return false;
+	public function purge_urls( array $urls ): void {
+		// Versions before 1.5.2 have no URL purge, and a URL purge leaves Varnish untouched
+		if ( ! has_action( 'wpfc_clear_cache_by_url' ) || ! empty( get_option( 'WpFastestCacheVarnish' ) ) ) {
+			$this->purge_all();
+
+			return;
+		}
+
+		foreach ( $urls as $url ) {
+			// Query strings are ignored, and it ends the request for anything that looks like directory traversal
+			if ( strpos( $url, '?' ) !== false || strpos( rawurldecode( $url ), '..' ) !== false ) {
+				$this->purge_all();
+
+				return;
+			}
 		}
 
 		foreach ( $urls as $url ) {
 			do_action( 'wpfc_clear_cache_by_url', $url );
 		}
-
-		return true;
 	}
 }

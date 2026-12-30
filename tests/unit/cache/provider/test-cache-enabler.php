@@ -11,25 +11,24 @@ use Brain\Monkey\Actions;
  * @preserveGlobalState disabled
  */
 class CacheProviderCacheEnablerTest extends TestCase {
-	public function testMissingPluginIsInactiveAndFails() {
-		$provider = new CacheEnabler();
-
-		$this->assertFalse( $provider->is_active() );
-		$this->assertFalse( $provider->purge_all() );
-		$this->assertFalse( $provider->purge_urls( [ 'https://example.com/a' ] ) );
+	public function testMissingPluginIsInactive() {
+		$this->assertFalse( ( new CacheEnabler() )->is_active() );
 	}
 
-	public function testPurgesTheCurrentSite() {
+	public function testPurgesAll() {
 		add_action( 'cache_enabler_clear_site_cache', '__return_true' );
 		Actions\expectDone( 'cache_enabler_clear_site_cache' )->once();
 
-		$this->assertTrue( ( new CacheEnabler() )->purge_all() );
+		$provider = new CacheEnabler();
+
+		$this->assertTrue( $provider->is_active() );
+		$provider->purge_all();
 	}
 
 	public function testPurgesEachUrl() {
 		add_action( 'cache_enabler_clear_page_cache_by_url', '__return_true' );
 		Actions\expectDone( 'cache_enabler_clear_page_cache_by_url' )->once()->with( 'https://example.com/a' );
 
-		$this->assertTrue( ( new CacheEnabler() )->purge_urls( [ 'https://example.com/a' ] ) );
+		( new CacheEnabler() )->purge_urls( [ 'https://example.com/a' ] );
 	}
 }

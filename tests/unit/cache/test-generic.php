@@ -1,7 +1,6 @@
 <?php
 
 require_once PLUGIN_PATH . '/includes/cache/class-provider.php';
-require_once PLUGIN_PATH . '/includes/cache/class-result.php';
 require_once PLUGIN_PATH . '/includes/cache/class-generic.php';
 
 use Redirection\Cache\Generic;

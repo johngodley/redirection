@@ -20,13 +20,9 @@ class Breeze extends Provider {
 		return class_exists( '\Breeze_PurgeCache' );
 	}
 
-	public function supports_url_purge(): bool {
-		return true;
-	}
-
-	public function purge_all(): bool {
+	public function purge_all(): void {
 		if ( ! class_exists( '\Breeze_PurgeCache' ) || ! is_callable( [ '\Breeze_PurgeCache', 'breeze_cache_flush' ] ) ) {
-			return false;
+			return;
 		}
 
 		\Breeze_PurgeCache::breeze_cache_flush( false, false, true );
@@ -38,13 +34,13 @@ class Breeze extends Provider {
 		if ( class_exists( '\Breeze_CloudFlare_Helper' ) && is_callable( [ '\Breeze_CloudFlare_Helper', 'reset_all_cache' ] ) ) {
 			\Breeze_CloudFlare_Helper::reset_all_cache( [ home_url( '/' ) ] );
 		}
-
-		return true;
 	}
 
-	public function purge_urls( array $urls ): bool {
+	public function purge_urls( array $urls ): void {
 		if ( ! function_exists( 'breeze_varnish_purge_cache' ) ) {
-			return false;
+			$this->purge_all();
+
+			return;
 		}
 
 		foreach ( $urls as $url ) {
@@ -54,7 +50,5 @@ class Breeze extends Provider {
 		if ( class_exists( '\Breeze_CloudFlare_Helper' ) && is_callable( [ '\Breeze_CloudFlare_Helper', 'purge_cloudflare_cache_urls' ] ) ) {
 			\Breeze_CloudFlare_Helper::purge_cloudflare_cache_urls( $urls );
 		}
-
-		return true;
 	}
 }

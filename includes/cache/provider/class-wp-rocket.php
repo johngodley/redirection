@@ -20,32 +20,21 @@ class WpRocket extends Provider {
 		return function_exists( 'rocket_clean_domain' );
 	}
 
-	public function supports_url_purge(): bool {
-		return true;
-	}
-
-	public function purge_all(): bool {
+	public function purge_all(): void {
 		if ( ! function_exists( 'rocket_clean_domain' ) ) {
-			return false;
-		}
-
-		// WP Rocket silently skips this during an import
-		if ( function_exists( 'rocket_is_importing' ) && rocket_is_importing() ) {
-			return false;
+			return;
 		}
 
 		rocket_clean_domain();
-
-		return true;
 	}
 
-	public function purge_urls( array $urls ): bool {
+	public function purge_urls( array $urls ): void {
 		if ( ! function_exists( 'rocket_clean_files' ) ) {
-			return false;
+			$this->purge_all();
+
+			return;
 		}
 
 		rocket_clean_files( $urls );
-
-		return true;
 	}
 }

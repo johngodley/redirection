@@ -2,17 +2,29 @@
 
 require_once PLUGIN_PATH . '/includes/cache/class-provider.php';
 require_once PLUGIN_PATH . '/includes/cache/class-registry.php';
-require_once PLUGIN_PATH . '/includes/cache/class-result.php';
 require_once PLUGIN_PATH . '/includes/cache/class-generic.php';
 require_once PLUGIN_PATH . '/includes/cache/class-invalidator.php';
 require_once __DIR__ . '/class-fake-provider.php';
 
 use Redirection\Cache\Invalidator;
 use Redirection\Cache\Registry;
-use Redirection\Cache\Result;
 use Brain\Monkey\Functions;
 
 class CacheInvalidatorTest extends TestCase {
+	private $scheduled = [];
+
+	/**
+	 * Schedule a purge, then run it as cron would.
+	 */
+	private function flush() {
+		$this->scheduled = [];
+		Invalidator::init()->dispatch();
+
+		foreach ( $this->scheduled as $urls ) {
+			Invalidator::run( $urls );
+		}
+	}
+
 	protected function setUp(): void {
 		parent::setUp();
 
@@ -24,6 +36,14 @@ class CacheInvalidatorTest extends TestCase {
 			}
 		);
 		Functions\when( 'update_option' )->justReturn( true );
+		Functions\when( 'wp_schedule_single_event' )->alias(
+			function ( $time, $hook, $args ) {
+				$this->scheduled[] = $args[0];
+
+				return true;
+			}
+		);
+		Functions\when( 'spawn_cron' )->justReturn( true );
 		Functions\when( 'do_action' )->justReturn( null );
 	}
 
@@ -48,7 +68,7 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
 		$invalidator->queue_url( '/old-page' );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertSame(
 			[ 'https://example.com/old-page', 'https://example.com/old-page/' ],
@@ -62,7 +82,7 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
 		$invalidator->queue_url( '/old-page/' );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertSame(
 			[ 'https://example.com/old-page/', 'https://example.com/old-page' ],
@@ -75,7 +95,7 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
 		$invalidator->queue_url( 'https://example.com/old-page' );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertSame(
 			[ 'https://example.com/old-page', 'https://example.com/old-page/' ],
@@ -88,7 +108,7 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
 		$invalidator->queue_url( 'old-page' );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertContains( 'https://example.com/old-page', $provider->purged_urls );
 	}
@@ -104,7 +124,7 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
 		$invalidator->queue_url( '/blog/old-page' );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertSame(
 			[ 'https://example.com:8080/blog/old-page', 'https://example.com:8080/blog/old-page/' ],
@@ -117,7 +137,7 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
 		$invalidator->queue_url( '' );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertTrue( $provider->purged_all );
 		$this->assertNull( $provider->purged_urls );
@@ -132,7 +152,7 @@ class CacheInvalidatorTest extends TestCase {
 			$invalidator->queue_url( '/page-' . $i );
 		}
 
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertTrue( $provider->purged_all );
 		$this->assertNull( $provider->purged_urls );
@@ -147,7 +167,7 @@ class CacheInvalidatorTest extends TestCase {
 			$invalidator->queue_url( '/page-' . $i );
 		}
 
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertCount( 20, $provider->purged_urls );
 		$this->assertFalse( $provider->purged_all );
@@ -158,7 +178,7 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
 		$invalidator->queue_url( '/old-page' );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertTrue( $provider->purged_all );
 		$this->assertNull( $provider->purged_urls );
@@ -169,23 +189,18 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
 		$invalidator->queue_full();
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertTrue( $provider->purged_all );
 	}
 
-	public function testFlushIsIdempotent() {
-		$provider = new Redirection_Cache_Fake_Provider( 'fake' );
-		$invalidator = $this->get_invalidator( [ $provider ] );
+	public function testSecondDispatchSchedulesNothing() {
+		$invalidator = $this->get_invalidator( [] );
 
 		$invalidator->queue_url( '/old-page' );
-		$invalidator->flush();
+		$this->flush();
 
-		$provider->purged_urls = null;
-		$second = $invalidator->flush();
-
-		$this->assertSame( [], $second );
-		$this->assertNull( $provider->purged_urls );
+		$this->assertNull( $invalidator->dispatch() );
 	}
 
 	public function testDuplicateUrlsArePurgedOnce() {
@@ -194,7 +209,7 @@ class CacheInvalidatorTest extends TestCase {
 
 		$invalidator->queue_url( '/old-page' );
 		$invalidator->queue_url( '/old-page' );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertSame(
 			[ 'https://example.com/old-page', 'https://example.com/old-page/' ],
@@ -202,28 +217,26 @@ class CacheInvalidatorTest extends TestCase {
 		);
 	}
 
-	public function testThrowingProviderIsRecordedAndOthersStillRun() {
+	public function testThrowingProviderDoesNotStopOthers() {
 		$broken = new Redirection_Cache_Fake_Provider( 'broken', true, true, true );
 		$working = new Redirection_Cache_Fake_Provider( 'working' );
 		$invalidator = $this->get_invalidator( [ $broken, $working ] );
 
 		$invalidator->queue_url( '/old-page' );
-		$results = $invalidator->flush();
+		$this->flush();
 
-		$this->assertCount( 2, $results );
-		$this->assertSame( Result::FAILED, $results[0]->get_status() );
-		$this->assertSame( Result::PURGED_URLS, $results[1]->get_status() );
 		$this->assertNotNull( $working->purged_urls );
 	}
 
-	public function testProviderReturningFalseIsRecordedAsFailed() {
-		$provider = new Redirection_Cache_Fake_Provider( 'fake', true, true, false, false );
+	public function testDispatchDoesNotPurge() {
+		$provider = new Redirection_Cache_Fake_Provider( 'fake' );
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
 		$invalidator->queue_url( '/old-page' );
-		$results = $invalidator->flush();
+		$invalidator->dispatch();
 
-		$this->assertSame( Result::FAILED, $results[0]->get_status() );
+		$this->assertNull( $provider->purged_urls );
+		$this->assertFalse( $provider->purged_all );
 	}
 
 	public function testInactiveProvidersAreNotPurged() {
@@ -231,8 +244,8 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
 		$invalidator->queue_url( '/old-page' );
+		$this->flush();
 
-		$this->assertSame( [], $invalidator->flush() );
 		$this->assertNull( $provider->purged_urls );
 	}
 
@@ -242,7 +255,7 @@ class CacheInvalidatorTest extends TestCase {
 
 		$invalidator->queue_url( '/old-page' );
 
-		$this->assertSame( [], $invalidator->flush() );
+		$this->assertNull( $invalidator->dispatch() );
 		$this->assertNull( $provider->purged_urls );
 		$this->assertFalse( $provider->purged_all );
 	}
@@ -262,7 +275,7 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = $this->get_invalidator( [ $provider ], false );
 
 		$invalidator->queue_url( '/old-page' );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertFalse( $called );
 	}
@@ -271,7 +284,7 @@ class CacheInvalidatorTest extends TestCase {
 		$provider = new Redirection_Cache_Fake_Provider( 'fake' );
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
-		$this->assertSame( [], $invalidator->flush() );
+		$this->assertNull( $invalidator->dispatch() );
 		$this->assertFalse( $provider->purged_all );
 	}
 
@@ -282,10 +295,12 @@ class CacheInvalidatorTest extends TestCase {
 			}
 		);
 
-		$invalidator = $this->get_invalidator();
+		$provider = new Redirection_Cache_Fake_Provider( 'fake' );
+		$invalidator = $this->get_invalidator( [ $provider ] );
 		$invalidator->queue_url( '/old-page' );
+		$this->flush();
 
-		$this->assertSame( [], $invalidator->flush() );
+		$this->assertNotNull( $provider->purged_urls );
 	}
 
 	public function testFlushStillWritesGenericOptionWhenProviderFilterReturnsJunk() {
@@ -310,7 +325,7 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = Invalidator::init();
 		$invalidator->set_enabled( true );
 		$invalidator->queue_url( '/old-page' );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertTrue( $written );
 	}
@@ -321,7 +336,7 @@ class CacheInvalidatorTest extends TestCase {
 
 		$invalidator->queue_url( '' );
 		$invalidator->queue_url( '/old-page' );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertTrue( $provider->purged_all );
 		$this->assertNull( $provider->purged_urls );
@@ -341,7 +356,7 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = $this->get_invalidator( [] );
 
 		$invalidator->queue_url( '/old-page' );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertSame( 'redirection_flush', $written );
 	}
@@ -354,7 +369,7 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
 		$invalidator->queue_url( $source );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertSame( $expected, $provider->purged_urls );
 	}
@@ -405,7 +420,7 @@ class CacheInvalidatorTest extends TestCase {
 			$invalidator->queue_url( '/same' );
 		}
 
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertFalse( $provider->purged_all );
 		$this->assertSame( [ 'https://example.com/same', 'https://example.com/same/' ], $provider->purged_urls );
@@ -416,7 +431,7 @@ class CacheInvalidatorTest extends TestCase {
 		$invalidator = $this->get_invalidator( [ $provider ] );
 
 		$invalidator->queue_url( '/page#section' );
-		$invalidator->flush();
+		$this->flush();
 
 		$this->assertSame( [ 'https://example.com/page#section' ], $provider->purged_urls );
 	}

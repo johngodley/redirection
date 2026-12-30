@@ -20,29 +20,34 @@ class SgOptimizer extends Provider {
 		return function_exists( 'sg_cachepress_purge_cache' );
 	}
 
-	public function supports_url_purge(): bool {
-		return true;
-	}
-
-	public function purge_all(): bool {
+	public function purge_all(): void {
 		if ( ! function_exists( 'sg_cachepress_purge_cache' ) ) {
-			return false;
+			return;
 		}
 
 		sg_cachepress_purge_cache();
-
-		return true;
 	}
 
-	public function purge_urls( array $urls ): bool {
+	public function purge_urls( array $urls ): void {
+		$home_path = wp_parse_url( home_url( '/' ), PHP_URL_PATH );
+
+		foreach ( $urls as $url ) {
+			$parts = wp_parse_url( $url );
+
+			// SiteGround ignores a query string on the home page
+			if ( isset( $parts['query'] ) && ( $parts['path'] ?? '/' ) === $home_path ) {
+				$this->purge_all();
+
+				return;
+			}
+		}
+
 		if ( ! function_exists( 'sg_cachepress_purge_cache' ) ) {
-			return false;
+			return;
 		}
 
 		foreach ( $urls as $url ) {
 			sg_cachepress_purge_cache( $url );
 		}
-
-		return true;
 	}
 }

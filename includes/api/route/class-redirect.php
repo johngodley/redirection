@@ -178,13 +178,17 @@ class Redirect extends Filtered {
 	}
 
 	/**
-	 * Purge caches for this request's changes, and add what happened to the response.
+	 * Schedule a purge for this request's changes, and add what was scheduled to the response.
 	 *
+	 * @param WP_REST_Request<array<string, mixed>> $request The request.
 	 * @param array<string, mixed> $response Response data.
 	 * @return array<string, mixed>
 	 */
-	private function with_cache_report( array $response ): array {
-		$response['cache'] = Report::dispatch();
+	private function with_cache_report( WP_REST_Request $request, array $response ): array {
+		$report = Report::dispatch();
+
+		// The report describes the site and other redirects, so only managers see it
+		$response['cache'] = $this->permission_callback_manage( $request ) ? $report : null;
 
 		return $response;
 	}
@@ -225,10 +229,11 @@ class Redirect extends Filtered {
 		}
 
 		if ( $this->permission_callback_manage( $request ) ) {
-			return $this->with_cache_report( $this->route_list( $request ) );
+			return $this->with_cache_report( $request, $this->route_list( $request ) );
 		}
 
 		return $this->with_cache_report(
+			$request,
 			[
 				'items' => [],
 				'total' => 0,
@@ -253,7 +258,7 @@ class Redirect extends Filtered {
 				return $this->add_error_details( $result, __LINE__ );
 			}
 
-			return $this->with_cache_report( [ 'item' => $redirect->to_json() ] );
+			return $this->with_cache_report( $request, [ 'item' => $redirect->to_json() ] );
 		}
 
 		return $this->add_error_details( new WP_Error( 'redirect_update_failed', 'Invalid redirect details' ), __LINE__ );
@@ -302,10 +307,11 @@ class Redirect extends Filtered {
 		}
 
 		if ( $this->permission_callback_manage( $request ) ) {
-			return $this->with_cache_report( $this->route_list( $request ) );
+			return $this->with_cache_report( $request, $this->route_list( $request ) );
 		}
 
 		return $this->with_cache_report(
+			$request,
 			[
 				'items' => [],
 				'total' => 0,

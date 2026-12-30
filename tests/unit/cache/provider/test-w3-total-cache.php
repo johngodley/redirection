@@ -11,24 +11,22 @@ use Brain\Monkey\Functions;
  * @preserveGlobalState disabled
  */
 class CacheProviderW3TotalCacheTest extends TestCase {
-	public function testMissingPluginIsInactiveAndFails() {
-		$provider = new W3TotalCache();
-
-		$this->assertFalse( $provider->is_active() );
-		$this->assertFalse( $provider->purge_all() );
-		$this->assertFalse( $provider->purge_urls( [ 'https://example.com/a' ] ) );
+	public function testMissingPluginIsInactive() {
+		$this->assertFalse( ( new W3TotalCache() )->is_active() );
 	}
 
-	public function testPurgesPageCacheOnly() {
+	public function testPurgesAll() {
 		Functions\expect( 'w3tc_flush_posts' )->once();
-		Functions\expect( 'w3tc_flush_all' )->never();
 
-		$this->assertTrue( ( new W3TotalCache() )->purge_all() );
+		$provider = new W3TotalCache();
+
+		$this->assertTrue( $provider->is_active() );
+		$provider->purge_all();
 	}
 
 	public function testPurgesEachUrl() {
-		Functions\expect( 'w3tc_flush_url' )->twice();
+		Functions\expect( 'w3tc_flush_url' )->once()->with( 'https://example.com/a' );
 
-		$this->assertTrue( ( new W3TotalCache() )->purge_urls( [ 'https://example.com/a', 'https://example.com/a/' ] ) );
+		( new W3TotalCache() )->purge_urls( [ 'https://example.com/a' ] );
 	}
 }

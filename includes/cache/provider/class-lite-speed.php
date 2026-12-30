@@ -20,41 +20,33 @@ class LiteSpeed extends Provider {
 		return defined( 'LSCWP_V' );
 	}
 
-	public function supports_url_purge(): bool {
-		return true;
-	}
-
-	public function purge_all(): bool {
+	public function purge_all(): void {
 		if ( class_exists( '\LiteSpeed\Purge' ) && is_callable( [ '\LiteSpeed\Purge', 'purge_all_lscache' ] ) ) {
 			\LiteSpeed\Purge::purge_all_lscache();
 
-			return true;
-		}
-
-		if ( ! has_action( 'litespeed_purge_all' ) ) {
-			return false;
+			return;
 		}
 
 		do_action( 'litespeed_purge_all' );
-
-		return true;
 	}
 
-	public function purge_urls( array $urls ): bool {
+	public function purge_urls( array $urls ): void {
 		if ( ! class_exists( '\LiteSpeed\Purge' ) || ! is_callable( [ '\LiteSpeed\Purge', 'cls' ] ) ) {
-			return false;
+			$this->purge_all();
+
+			return;
 		}
 
 		$purge = \LiteSpeed\Purge::cls();
 
 		if ( ! is_object( $purge ) || ! is_callable( [ $purge, 'purge_url' ] ) ) {
-			return false;
+			$this->purge_all();
+
+			return;
 		}
 
 		foreach ( $urls as $url ) {
 			$purge->purge_url( $url, false, true );
 		}
-
-		return true;
 	}
 }

@@ -10,20 +10,17 @@ use Redirection\Cache\Provider\WpEngine;
  * @preserveGlobalState disabled
  */
 class CacheProviderWpEngineTest extends TestCase {
-	public function testMissingPluginIsInactiveAndFails() {
-		$provider = new WpEngine();
-
-		$this->assertFalse( $provider->is_active() );
-		$this->assertFalse( $provider->purge_all() );
+	public function testMissingPluginIsInactive() {
+		$this->assertFalse( ( new WpEngine() )->is_active() );
 	}
 
-	public function testPurgesVarnish() {
+	public function testPurgesVarnishForUrls() {
 		require __DIR__ . '/stub-wp-engine.php';
 
 		$provider = new WpEngine();
 
-		$this->assertFalse( $provider->supports_url_purge() );
-		$this->assertTrue( $provider->purge_all() );
+		$this->assertTrue( $provider->is_active() );
+		$provider->purge_urls( [ 'https://example.com/a' ] );
 		$this->assertSame( 1, WpeCommon::$purges );
 	}
 }

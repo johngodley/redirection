@@ -3,7 +3,6 @@
 namespace Redirection\Database\Schema;
 
 use Redirection\Cache\Generic;
-use Redirection\Cache\Report;
 use Redirection\Database\Status;
 use Redirection\Database\Upgrader;
 
@@ -73,7 +72,6 @@ class Latest extends Upgrader {
 		delete_option( 'redirection_options' );
 		delete_option( Status::OLD_DB_VERSION );
 		delete_option( Generic::OPTION );
-		delete_option( Report::OPTION );
 	}
 
 	/**

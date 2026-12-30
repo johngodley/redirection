@@ -20,29 +20,23 @@ class W3TotalCache extends Provider {
 		return function_exists( 'w3tc_flush_posts' );
 	}
 
-	public function supports_url_purge(): bool {
-		return true;
-	}
-
-	public function purge_all(): bool {
+	public function purge_all(): void {
 		if ( ! function_exists( 'w3tc_flush_posts' ) ) {
-			return false;
+			return;
 		}
 
 		w3tc_flush_posts();
-
-		return true;
 	}
 
-	public function purge_urls( array $urls ): bool {
+	public function purge_urls( array $urls ): void {
 		if ( ! function_exists( 'w3tc_flush_url' ) ) {
-			return false;
+			$this->purge_all();
+
+			return;
 		}
 
 		foreach ( $urls as $url ) {
 			w3tc_flush_url( $url );
 		}
-
-		return true;
 	}
 }

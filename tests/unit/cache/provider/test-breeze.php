@@ -12,12 +12,8 @@ use Brain\Monkey\Functions;
  * @preserveGlobalState disabled
  */
 class CacheProviderBreezeTest extends TestCase {
-	public function testMissingPluginIsInactiveAndFails() {
-		$provider = new Breeze();
-
-		$this->assertFalse( $provider->is_active() );
-		$this->assertFalse( $provider->purge_all() );
-		$this->assertFalse( $provider->purge_urls( [ 'https://example.com/a' ] ) );
+	public function testMissingPluginIsInactive() {
+		$this->assertFalse( ( new Breeze() )->is_active() );
 	}
 
 	public function testPurgesPageVarnishAndCloudflare() {
@@ -26,7 +22,10 @@ class CacheProviderBreezeTest extends TestCase {
 		add_action( 'breeze_clear_varnish', '__return_true' );
 		Actions\expectDone( 'breeze_clear_varnish' )->once();
 
-		$this->assertTrue( ( new Breeze() )->purge_all() );
+		$provider = new Breeze();
+
+		$this->assertTrue( $provider->is_active() );
+		$provider->purge_all();
 		$this->assertSame( [ [ false, false, true ] ], Breeze_PurgeCache::$flushes );
 		$this->assertSame( [ [ 'https://example.com/' ] ], Breeze_CloudFlare_Helper::$resets );
 	}
@@ -35,7 +34,8 @@ class CacheProviderBreezeTest extends TestCase {
 		require __DIR__ . '/stub-breeze.php';
 		Functions\expect( 'breeze_varnish_purge_cache' )->once()->with( 'https://example.com/a' );
 
-		$this->assertTrue( ( new Breeze() )->purge_urls( [ 'https://example.com/a' ] ) );
+		( new Breeze() )->purge_urls( [ 'https://example.com/a' ] );
+
 		$this->assertSame( [ [ 'https://example.com/a' ] ], Breeze_CloudFlare_Helper::$purges );
 	}
 }

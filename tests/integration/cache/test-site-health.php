@@ -1,7 +1,6 @@
 <?php
 
 use Redirection\Cache\Registry;
-use Redirection\Cache\Report;
 use Redirection\Plugin\SiteHealth;
 
 class CacheSiteHealthTest extends WP_UnitTestCase {
@@ -9,7 +8,6 @@ class CacheSiteHealthTest extends WP_UnitTestCase {
 		parent::setUp();
 
 		Registry::set_providers( [] );
-		delete_option( Report::OPTION );
 		red_set_options( [ 'cache_purge' => true ] );
 	}
 
@@ -23,32 +21,13 @@ class CacheSiteHealthTest extends WP_UnitTestCase {
 		$this->assertSame( 'good', ( new SiteHealth() )->test_caches()['status'] );
 	}
 
-	public function testFailedPurgeIsReported() {
-		update_option(
-			Report::OPTION,
-			[
-				'time' => time(),
-				'full' => true,
-				'urls' => 0,
-				'results' => [
-					[
-						'id' => 'a',
-						'name' => 'WP Rocket',
-						'status' => 'failed',
-					],
-				],
-			]
-		);
+	public function testUnclearableLayerIsNotAProblemToFix() {
+		$_SERVER['HTTP_CF_RAY'] = 'x';
 
 		$result = ( new SiteHealth() )->test_caches();
+		unset( $_SERVER['HTTP_CF_RAY'] );
 
-		$this->assertSame( 'recommended', $result['status'] );
-		$this->assertStringContainsString( 'WP Rocket', $result['description'] );
-	}
-
-	public function testDebugSectionListsLastPurge() {
-		$info = ( new SiteHealth() )->debug_information( [] );
-
-		$this->assertSame( 'Never', $info['redirection-cache']['fields']['last']['value'] );
+		$this->assertSame( 'good', $result['status'] );
+		$this->assertStringContainsString( 'Cloudflare', $result['description'] );
 	}
 }

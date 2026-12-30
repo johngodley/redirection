@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { useMutation, useQueryClient, UseMutationOptions } from '@tanstack/react-query';
 import apiFetch from '@wp-plugin-lib/api-fetch';
 import { RedirectionApi } from 'lib/api-request';
@@ -34,7 +35,7 @@ export function useRedirectCreate(
 				const response = await apiFetch( RedirectionApi.redirect.create( data ) );
 				// API returns a list response after creation
 				const validated = RedirectListResponseSchema.parse( response );
-				addNotice( getCacheNotice( 'Redirect created', validated.cache ) );
+				addNotice( getCacheNotice( __( 'Redirect created', 'redirection' ), validated.cache ) );
 				// Return the first item if available (the newly created one)
 				return validated.items[ 0 ] ?? null;
 			} catch ( error ) {
@@ -71,7 +72,7 @@ export function useRedirectUpdate(
 				const { id: redirectId, ...updates } = data;
 				const response = await apiFetch( RedirectionApi.redirect.update( redirectId, updates ) );
 				const validated = RedirectItemResponseSchema.parse( response );
-				addNotice( getCacheNotice( 'Redirect saved', validated.cache ) );
+				addNotice( getCacheNotice( __( 'Redirect saved', 'redirection' ), validated.cache ) );
 				return validated.item;
 			} catch ( error ) {
 				decrementProgress();
@@ -109,7 +110,7 @@ export function useRedirectDelete(
 				const response = await apiFetch( RedirectionApi.bulk.redirect( 'delete', { items }, params ) );
 				addNotice(
 					getCacheNotice(
-						'Redirects deleted',
+						__( 'Redirects deleted', 'redirection' ),
 						CacheReportSchema.nullish().parse( ( response as any ).cache )
 					)
 				);
@@ -152,7 +153,11 @@ export function useRedirectBulkAction(
 				const response = await apiFetch( RedirectionApi.bulk.redirect( action, { items }, {} ) );
 				addNotice(
 					getCacheNotice(
-						`Redirects ${ action }d`,
+						{
+							enable: __( 'Redirects enabled', 'redirection' ),
+							disable: __( 'Redirects disabled', 'redirection' ),
+							reset: __( 'Redirects reset', 'redirection' ),
+						}[ action ],
 						CacheReportSchema.nullish().parse( ( response as any ).cache )
 					)
 				);

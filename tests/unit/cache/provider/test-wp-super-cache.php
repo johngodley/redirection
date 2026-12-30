@@ -11,12 +11,8 @@ use Brain\Monkey\Functions;
  * @preserveGlobalState disabled
  */
 class CacheProviderWpSuperCacheTest extends TestCase {
-	public function testMissingPluginIsInactiveAndFails() {
-		$provider = new WpSuperCache();
-
-		$this->assertFalse( $provider->is_active() );
-		$this->assertFalse( $provider->purge_all() );
-		$this->assertFalse( $provider->purge_urls( [ 'https://example.com/a' ] ) );
+	public function testMissingPluginIsInactive() {
+		$this->assertFalse( ( new WpSuperCache() )->is_active() );
 	}
 
 	public function testMultisitePurgesOnlyTheCurrentSite() {
@@ -24,20 +20,30 @@ class CacheProviderWpSuperCacheTest extends TestCase {
 		Functions\when( 'get_current_blog_id' )->justReturn( 3 );
 		Functions\expect( 'wp_cache_clear_cache' )->once()->with( 3 );
 
-		$this->assertTrue( ( new WpSuperCache() )->purge_all() );
+		$provider = new WpSuperCache();
+
+		$this->assertTrue( $provider->is_active() );
+		$provider->purge_all();
 	}
 
-	public function testSlashedAndUnslashedUrlsArePurgedOnce() {
-		Functions\expect( 'wpsc_delete_url_cache' )->once()->with( 'https://example.com/a/' )->andReturn( true );
+	public function testUrlsArePurgedOnceWithTheHomeScheme() {
+		Functions\when( 'get_option' )->justReturn( 'http://example.com' );
+		Functions\when( 'set_url_scheme' )->alias(
+			function ( $url, $scheme ) {
+				return preg_replace( '@^https?@', $scheme, $url );
+			}
+		);
+		Functions\expect( 'wpsc_delete_url_cache' )->once()->with( 'http://example.com/a/' );
 
-		$this->assertTrue( ( new WpSuperCache() )->purge_urls( [ 'https://example.com/a', 'https://example.com/a/' ] ) );
+		( new WpSuperCache() )->purge_urls( [ 'https://example.com/a', 'https://example.com/a/' ] );
 	}
 
 	public function testQueryStringPurgesEverything() {
+		Functions\when( 'get_option' )->justReturn( 'https://example.com' );
 		Functions\when( 'is_multisite' )->justReturn( false );
 		Functions\expect( 'wpsc_delete_url_cache' )->never();
 		Functions\expect( 'wp_cache_clear_cache' )->once()->with( 0 );
 
-		$this->assertTrue( ( new WpSuperCache() )->purge_urls( [ 'https://example.com/a?b=1' ] ) );
+		( new WpSuperCache() )->purge_urls( [ 'https://example.com/a?b=1' ] );
 	}
 }

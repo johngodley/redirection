@@ -22,12 +22,8 @@ class CacheProviderNginxHelperTest extends TestCase {
 		};
 	}
 
-	public function testMissingPluginIsInactiveAndFails() {
-		$provider = new NginxHelper();
-
-		$this->assertFalse( $provider->is_active() );
-		$this->assertFalse( $provider->purge_all() );
-		$this->assertFalse( $provider->purge_urls( [ 'https://example.com/a' ] ) );
+	public function testMissingPluginIsInactive() {
+		$this->assertFalse( ( new NginxHelper() )->is_active() );
 	}
 
 	public function testDisabledPurgingIsInactive() {
@@ -37,17 +33,17 @@ class CacheProviderNginxHelperTest extends TestCase {
 	}
 
 	public function testPurgesAll() {
-		add_action( 'rt_nginx_helper_purge_all', '__return_true' );
 		Actions\expectDone( 'rt_nginx_helper_purge_all' )->once();
 
-		$this->assertTrue( ( new NginxHelper() )->purge_all() );
+		( new NginxHelper() )->purge_all();
 	}
 
 	public function testPurgesEachUrlWithoutFeeds() {
 		$this->install( 1 );
+		$provider = new NginxHelper();
 
-		$this->assertTrue( ( new NginxHelper() )->is_active() );
-		$this->assertTrue( ( new NginxHelper() )->purge_urls( [ 'https://example.com/a' ] ) );
+		$this->assertTrue( $provider->is_active() );
+		$provider->purge_urls( [ 'https://example.com/a' ] );
 		$this->assertSame( [ [ 'https://example.com/a', false ] ], $GLOBALS['nginx_purger']->urls );
 	}
 }

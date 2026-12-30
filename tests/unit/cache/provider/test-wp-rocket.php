@@ -11,31 +11,22 @@ use Brain\Monkey\Functions;
  * @preserveGlobalState disabled
  */
 class CacheProviderWpRocketTest extends TestCase {
-	public function testMissingPluginIsInactiveAndFails() {
-		$provider = new WpRocket();
-
-		$this->assertFalse( $provider->is_active() );
-		$this->assertFalse( $provider->purge_all() );
-		$this->assertFalse( $provider->purge_urls( [ 'https://example.com/a' ] ) );
+	public function testMissingPluginIsInactive() {
+		$this->assertFalse( ( new WpRocket() )->is_active() );
 	}
 
 	public function testPurgesAll() {
-		Functions\expect( 'rocket_clean_domain' )->once()->withNoArgs();
+		Functions\expect( 'rocket_clean_domain' )->once();
 
-		$this->assertTrue( ( new WpRocket() )->purge_all() );
+		$provider = new WpRocket();
+
+		$this->assertTrue( $provider->is_active() );
+		$provider->purge_all();
 	}
 
-	public function testPurgesUrls() {
-		$urls = [ 'https://example.com/a', 'https://example.com/a/' ];
-		Functions\expect( 'rocket_clean_files' )->once()->with( $urls );
+	public function testPurgesUrlsTogether() {
+		Functions\expect( 'rocket_clean_files' )->once()->with( [ 'https://example.com/a' ] );
 
-		$this->assertTrue( ( new WpRocket() )->purge_urls( $urls ) );
-	}
-
-	public function testFullPurgeDuringImportIsAFailure() {
-		Functions\when( 'rocket_is_importing' )->justReturn( true );
-		Functions\expect( 'rocket_clean_domain' )->never();
-
-		$this->assertFalse( ( new WpRocket() )->purge_all() );
+		( new WpRocket() )->purge_urls( [ 'https://example.com/a' ] );
 	}
 }

@@ -44,6 +44,12 @@ class CacheReportApiTest extends Redirection_Api_Test {
 		$this->assertNotNull( $bulk['cache'] );
 	}
 
+	public function testReportIsHiddenWithoutManageRights() {
+		add_filter( 'redirection_capability_check', fn( $capability, $name ) => $name === Redirection_Capabilities::CAP_REDIRECT_MANAGE ? 'do_not_allow' : $capability, 10, 2 );
+
+		$this->assertNull( $this->create()['cache'] );
+	}
+
 	public function testDisabledSettingReturnsNull() {
 		red_set_options( [ 'cache_purge' => false ] );
 

@@ -22,31 +22,21 @@ class NginxHelper extends Provider {
 		return is_object( $nginx_purger ) && ! empty( $nginx_helper_admin->options['enable_purge'] );
 	}
 
-	public function supports_url_purge(): bool {
-		return true;
-	}
-
-	public function purge_all(): bool {
-		if ( ! has_action( 'rt_nginx_helper_purge_all' ) ) {
-			return false;
-		}
-
+	public function purge_all(): void {
 		do_action( 'rt_nginx_helper_purge_all' );
-
-		return true;
 	}
 
-	public function purge_urls( array $urls ): bool {
+	public function purge_urls( array $urls ): void {
 		global $nginx_purger;
 
 		if ( ! is_object( $nginx_purger ) || ! method_exists( $nginx_purger, 'purge_url' ) ) {
-			return false;
+			$this->purge_all();
+
+			return;
 		}
 
 		foreach ( $urls as $url ) {
 			$nginx_purger->purge_url( $url, false );
 		}
-
-		return true;
 	}
 }
