@@ -418,6 +418,9 @@ class Admin {
 			$status->stop_update();
 		}
 
+		// Delegated users only get the settings their capabilities allow, plus these non-sensitive UI defaults
+		$shared = array_flip( [ 'auto_target', 'flag_case', 'flag_query', 'flag_regex', 'flag_trailing', 'ip_logging', 'plugin_update' ] );
+
 		wp_localize_script(
 			'redirection',
 			'Redirectioni10n',
@@ -437,7 +440,7 @@ class Admin {
 				'pluginRoot' => $this->get_plugin_url(),
 				'per_page' => $this->get_per_page(),
 				'locale' => implode( '-', array_slice( explode( '-', str_replace( '_', '-', get_locale() ) ), 0, 2 ) ),
-				'settings' => $options,
+				'settings' => Settings::filter_by_capability( $options ) + array_intersect_key( $options, $shared ),
 				'preload' => $preload,
 				'versions' => implode( "\n", $versions ),
 				'version' => REDIRECTION_VERSION,
