@@ -174,10 +174,15 @@ function red_is_wpcli() {
  * Used to skip front-end redirect enforcement that would otherwise call die()
  * and silently terminate the CLI process.
  *
+ * WordPress Playground also reports the `cli` SAPI for web requests, so those
+ * are not treated as CLI.
+ *
  * @return bool
  */
 function red_is_cli() {
-	return PHP_SAPI === 'cli';
+	$is_web_wasm = isset( $_SERVER['SERVER_SOFTWARE'], $_SERVER['REQUEST_METHOD'] ) && $_SERVER['SERVER_SOFTWARE'] === 'PHP.wasm';
+
+	return PHP_SAPI === 'cli' && ! $is_web_wasm;
 }
 
 /**

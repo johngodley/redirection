@@ -20,6 +20,8 @@
 		"doc": "redocly build-docs dev/openapi.yaml -o release/api-doc.html --theme.openapi.nativeScrollbars=true",
 		"plugin": "pnpm build && rm -rf release && mkdir -p release/redirection && cp -R *.php changelog.txt readme.txt build license.txt includes modules models matches images actions release/redirection && rm release/redirection/rector.php release/redirection/rector-max.php",
 		"plugin:zip": "pnpm plugin && cd release && zip -r redirection.zip redirection",
+		"preview:build": "node dev/preview/build.js",
+		"preview": "pnpm preview:build && npx @wp-playground/cli@latest server --blueprint=.wordpress-org/blueprints/blueprint.json",
 		"release": "bash dev/release-github.sh",
 		"release:svn": "pnpm plugin:zip && dev/svn.sh $npm_package_version",
 		"lint": "pnpm lint:css && pnpm lint:js && pnpm lint:ts && pnpm lint:php",
