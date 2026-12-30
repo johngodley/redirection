@@ -7,9 +7,8 @@ import { getApiRequest, postApiRequest } from '@wp-plugin-lib/api-fetch/api-meth
 import { useSettingsStore } from 'stores';
 import { useSettings, useSettingsUpdate } from './use-settings';
 
-// These are automatically mocked, but the test needs the real store and schema
+// `stores` is mocked for every test, but this one needs the real store
 vi.mock( 'stores', async () => await vi.importActual( '../../../stores' ) );
-vi.mock( 'types', async () => await vi.importActual( '../../../types' ) );
 
 const mockApiFetch = apiFetch as unknown as Mock;
 const WARNING = 'Failed to open stream: No such file or directory';

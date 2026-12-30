@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Mock, MockedFunction } from 'vitest';
+import type { Mock, MockedFunction, MockInstance } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useGroupDropdown, useImporterList, useImportRunner } from 'lib/api/hooks';
 import { isJsonFile, sniffImportFile } from 'component/import-export/import-sniff';
@@ -64,7 +64,7 @@ describe( 'useImportPage', () => {
 				onSuccess?: ( data: any, variables: ImportMutationVariables ) => void;
 		  }
 		| undefined;
-	let confirmSpy: vi.SpiedFunction< typeof window.confirm >;
+	let confirmSpy: MockInstance< typeof window.confirm >;
 	let refetchGroups: Mock;
 
 	beforeEach( () => {
