@@ -95,7 +95,7 @@ function getAppConfig(): AppConfig {
 	// Validate the locale works with the browser, but don't mutate globals during render.
 	try {
 		new Intl.NumberFormat( locale );
-	} catch ( error ) {
+	} catch {
 		locale = 'en-US';
 		localeWasInvalid = true;
 	}

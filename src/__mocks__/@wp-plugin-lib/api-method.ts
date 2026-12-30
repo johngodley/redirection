@@ -1,4 +1,5 @@
-export const postApiRequest = jest.fn();
-export const getApiRequest = jest.fn();
-export const uploadApiRequest = jest.fn();
-export const deleteApiRequest = jest.fn();
+import { vi } from 'vitest';
+export const postApiRequest = vi.fn();
+export const getApiRequest = vi.fn();
+export const uploadApiRequest = vi.fn();
+export const deleteApiRequest = vi.fn();

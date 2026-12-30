@@ -1,20 +1,17 @@
-import '@testing-library/jest-dom';
+import { describe, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import ApiResultError from './api-result-error';
 
-jest.mock(
-	'@wp-plugin-components/error/decode-error',
-	() => ( {
-		__esModule: true,
-		default: ( { error }: { error: { request?: { origins?: { current?: string; test?: string } } } } ) => (
-			<div>
-				{ error.request?.origins?.current && <span>Current admin page origin:</span> }
-				{ error.request?.origins?.test && <span>REST API origin:</span> }
-			</div>
-		),
-	} ),
-	{ virtual: true }
-);
+vi.mock( '@wp-plugin-components/error/decode-error', () => ( {
+	__esModule: true,
+	default: ( { error }: { error: { request?: { origins?: { current?: string; test?: string } } } } ) => (
+		<div>
+			{ error.request?.origins?.current && <span>Current admin page origin:</span> }
+			{ error.request?.origins?.test && <span>REST API origin:</span> }
+		</div>
+	),
+} ) );
 
 ( global as any ).Redirectioni10n = {
 	api: {

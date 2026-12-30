@@ -1,4 +1,5 @@
-import '@testing-library/jest-dom';
+import { describe, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import Importer from './importer';
 
@@ -14,7 +15,7 @@ describe( 'Importer', () => {
 					preview_supported: true,
 					total: 7,
 				} }
-				onSelect={ jest.fn() }
+				onSelect={ vi.fn() }
 			/>
 		);
 
@@ -25,7 +26,7 @@ describe( 'Importer', () => {
 	} );
 
 	it( 'shows preview support and storage metadata and remains selectable', () => {
-		const onSelect = jest.fn();
+		const onSelect = vi.fn();
 
 		render(
 			<Importer
@@ -51,7 +52,7 @@ describe( 'Importer', () => {
 	} );
 
 	it( 'allows the active importer to be cleared', () => {
-		const onSelect = jest.fn();
+		const onSelect = vi.fn();
 
 		render(
 			<Importer

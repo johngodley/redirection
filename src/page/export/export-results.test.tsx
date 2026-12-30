@@ -1,4 +1,5 @@
-import '@testing-library/jest-dom';
+import { describe, expect, it } from 'vitest';
+import '@testing-library/jest-dom/vitest';
 import { render, screen, within } from '@testing-library/react';
 import ExportResults from './export-results';
 

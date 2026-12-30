@@ -1,5 +1,7 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MockedFunction } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Database from './index';
 import * as stores from 'stores';
@@ -7,40 +9,41 @@ import * as useSettings from 'lib/api/hooks/use-settings';
 import type { DatabaseState } from '../../stores/settings-store';
 
 // Mock modules using path aliases that match the component imports
-jest.mock( 'stores', () => ( {
-	useSettingsStore: jest.fn(),
-	useTableStore: jest.fn(),
-	useMessageStore: jest.fn(),
-	useUIStore: jest.fn(),
+vi.mock( 'stores', () => ( {
+	useSettingsStore: vi.fn(),
+	useTableStore: vi.fn(),
+	useMessageStore: vi.fn(),
+	useUIStore: vi.fn(),
 } ) );
-jest.mock( 'lib/api/hooks/use-settings', () => ( {
-	useDatabaseUpgrade: jest.fn(),
-	useSettings: jest.fn(),
-	useSettingsUpdate: jest.fn(),
+vi.mock( 'lib/api/hooks/use-settings', () => ( {
+	useDatabaseUpgrade: vi.fn(),
+	useSettings: vi.fn(),
+	useSettingsUpdate: vi.fn(),
 } ) );
-jest.mock(
-	'../../component/prevent-leave',
-	() =>
-		( { prevent, message }: any ) =>
-			prevent ? <div data-testid="prevent-leave">{ message }</div> : null
-);
-jest.mock( './database-error', () => ( { error, onRetry }: any ) => (
-	<div data-testid="database-error">
-		<div>{ error }</div>
-		<button onClick={ onRetry }>Retry</button>
-	</div>
-) );
-jest.mock( './api-error', () => ( { onRetry }: any ) => (
-	<div data-testid="api-error">
-		<button onClick={ onRetry }>Retry</button>
-	</div>
-) );
-jest.mock( '@wp-plugin-components', () => ( {
+vi.mock( '../../component/prevent-leave', () => ( {
+	default: ( { prevent, message }: any ) => ( prevent ? <div data-testid="prevent-leave">{ message }</div> : null ),
+} ) );
+vi.mock( './database-error', () => ( {
+	default: ( { error, onRetry }: any ) => (
+		<div data-testid="database-error">
+			<div>{ error }</div>
+			<button onClick={ onRetry }>Retry</button>
+		</div>
+	),
+} ) );
+vi.mock( './api-error', () => ( {
+	default: ( { onRetry }: any ) => (
+		<div data-testid="api-error">
+			<button onClick={ onRetry }>Retry</button>
+		</div>
+	),
+} ) );
+vi.mock( '@wp-plugin-components', () => ( {
 	Spinner: () => <div data-testid="spinner">Loading...</div>,
 } ) );
 
-const mockUseSettingsStore = stores.useSettingsStore as jest.MockedFunction< typeof stores.useSettingsStore >;
-const mockUseDatabaseUpgrade = useSettings.useDatabaseUpgrade as jest.MockedFunction<
+const mockUseSettingsStore = stores.useSettingsStore as MockedFunction< typeof stores.useSettingsStore >;
+const mockUseDatabaseUpgrade = useSettings.useDatabaseUpgrade as MockedFunction<
 	typeof useSettings.useDatabaseUpgrade
 >;
 
@@ -56,7 +59,7 @@ function createWrapper() {
 	);
 }
 
-const mockSetDatabase = jest.fn();
+const mockSetDatabase = vi.fn();
 
 // Helper to mock the settings store with database state. Returns the mutable state
 // object so tests can simulate what a later poll "sees" via useSettingsStore.getState().
@@ -78,18 +81,18 @@ function mockDatabaseState( database: Partial< DatabaseState > ) {
 	mockUseSettingsStore.mockImplementation( ( selector: any ) => {
 		return selector ? selector( state ) : state;
 	} );
-	( mockUseSettingsStore as any ).getState = jest.fn( () => state );
+	( mockUseSettingsStore as any ).getState = vi.fn( () => state );
 
 	return state;
 }
 
 describe( 'Database Component', () => {
-	const mockMutate = jest.fn();
-	const mockMutateAsync = jest.fn().mockResolvedValue( undefined );
+	const mockMutate = vi.fn();
+	const mockMutateAsync = vi.fn().mockResolvedValue( undefined );
 
 	beforeEach( () => {
-		jest.clearAllMocks();
-		jest.useFakeTimers();
+		vi.clearAllMocks();
+		vi.useFakeTimers();
 		mockMutateAsync.mockResolvedValue( undefined );
 
 		mockUseDatabaseUpgrade.mockReturnValue( {
@@ -99,8 +102,8 @@ describe( 'Database Component', () => {
 	} );
 
 	afterEach( () => {
-		jest.runOnlyPendingTimers();
-		jest.useRealTimers();
+		vi.runOnlyPendingTimers();
+		vi.useRealTimers();
 	} );
 
 	describe( 'Initial Installation (need-install)', () => {
@@ -129,7 +132,7 @@ describe( 'Database Component', () => {
 			expect( mockMutateAsync ).not.toHaveBeenCalled();
 
 			// Fast-forward time by 1 second (DELAY = 1000)
-			await jest.advanceTimersByTimeAsync( 1000 );
+			await vi.advanceTimersByTimeAsync( 1000 );
 
 			expect( mockMutateAsync ).toHaveBeenCalledWith( '' );
 		} );
@@ -198,7 +201,7 @@ describe( 'Database Component', () => {
 
 			render( <Database />, { wrapper: createWrapper() } );
 
-			await jest.advanceTimersByTimeAsync( 1000 );
+			await vi.advanceTimersByTimeAsync( 1000 );
 
 			expect( mockMutateAsync ).toHaveBeenCalledWith( '' );
 		} );
@@ -260,7 +263,7 @@ describe( 'Database Component', () => {
 
 			render( <Database />, { wrapper: createWrapper() } );
 
-			await jest.advanceTimersByTimeAsync( 1000 );
+			await vi.advanceTimersByTimeAsync( 1000 );
 
 			expect( mockMutateAsync ).not.toHaveBeenCalled();
 		} );
@@ -320,7 +323,7 @@ describe( 'Database Component', () => {
 
 			render( <Database />, { wrapper: createWrapper() } );
 
-			await jest.advanceTimersByTimeAsync( 1000 );
+			await vi.advanceTimersByTimeAsync( 1000 );
 
 			expect( mockMutateAsync ).not.toHaveBeenCalled();
 		} );
@@ -454,13 +457,13 @@ describe( 'Database Component', () => {
 
 			render( <Database />, { wrapper: createWrapper() } );
 
-			await jest.advanceTimersByTimeAsync( 1000 );
+			await vi.advanceTimersByTimeAsync( 1000 );
 			expect( mockMutateAsync ).toHaveBeenCalledTimes( 1 );
 
-			await jest.advanceTimersByTimeAsync( 1000 );
+			await vi.advanceTimersByTimeAsync( 1000 );
 			expect( mockMutateAsync ).toHaveBeenCalledTimes( 2 );
 
-			await jest.advanceTimersByTimeAsync( 1000 );
+			await vi.advanceTimersByTimeAsync( 1000 );
 			expect( mockMutateAsync ).toHaveBeenCalledTimes( 3 );
 		} );
 
@@ -474,7 +477,7 @@ describe( 'Database Component', () => {
 			render( <Database />, { wrapper: createWrapper() } );
 
 			// 30 consecutive no-progress polls trip the stuck detector (STUCK_THRESHOLD).
-			await jest.advanceTimersByTimeAsync( 1000 * 31 );
+			await vi.advanceTimersByTimeAsync( 1000 * 31 );
 
 			expect( mockSetDatabase ).toHaveBeenCalledWith(
 				expect.objectContaining( {
@@ -487,7 +490,7 @@ describe( 'Database Component', () => {
 			expect( mockMutateAsync ).toHaveBeenCalledTimes( 30 );
 
 			const callsAtDetection = mockMutateAsync.mock.calls.length;
-			await jest.advanceTimersByTimeAsync( 1000 * 3 );
+			await vi.advanceTimersByTimeAsync( 1000 * 3 );
 			expect( mockMutateAsync ).toHaveBeenCalledTimes( callsAtDetection );
 		} );
 
@@ -500,12 +503,12 @@ describe( 'Database Component', () => {
 
 			const { unmount } = render( <Database />, { wrapper: createWrapper() } );
 
-			await jest.advanceTimersByTimeAsync( 1000 );
+			await vi.advanceTimersByTimeAsync( 1000 );
 			expect( mockMutateAsync ).toHaveBeenCalledTimes( 1 );
 
 			unmount();
 
-			await jest.advanceTimersByTimeAsync( 1000 * 3 );
+			await vi.advanceTimersByTimeAsync( 1000 * 3 );
 			expect( mockMutateAsync ).toHaveBeenCalledTimes( 1 );
 		} );
 	} );

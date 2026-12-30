@@ -219,7 +219,7 @@ export function useApiCheck(
 						setApiTest( results );
 						continue;
 					}
-				} catch ( error ) {
+				} catch {
 					// Fall through to the normal request test so malformed URLs surface their own error.
 				}
 

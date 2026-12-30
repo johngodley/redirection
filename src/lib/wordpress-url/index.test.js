@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { getServerUrl, getOrigin } from 'lib/wordpress-url';
 
 // jsdom sets document.location.origin to 'http://localhost' by default

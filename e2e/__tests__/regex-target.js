@@ -1,8 +1,8 @@
-const testItem = require( '../util' );
+import { describe, test } from 'vitest';
+import testItem from '../util';
+import suite from './regex-target.json';
 
 describe( 'Regex Target Redirect Tester', () => {
-	const suite = require( './regex-target.json' );
-
 	test.each( suite )( 'Case %#: %s', ( comment, { source, target } ) => {
 		return testItem( source, target );
 	} );

@@ -223,7 +223,7 @@
 
 	code {
 		font-size: 12px;
-		word-break: break-word;
+		overflow-wrap: anywhere;
 	}
 }
 
@@ -271,7 +271,7 @@
 		font-size: 15px;
 		font-weight: 600;
 		color: #1d2327;
-		word-break: break-word;
+		overflow-wrap: anywhere;
 	}
 
 	&__badge {
@@ -315,7 +315,7 @@
 		font-size: 14px;
 		line-height: 1.6;
 		color: #1d2327;
-		word-break: break-word;
+		overflow-wrap: anywhere;
 	}
 
 	&__meta-description {

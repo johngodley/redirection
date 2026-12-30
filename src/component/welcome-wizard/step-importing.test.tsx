@@ -1,20 +1,22 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { MockedFunction } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import { useImportRunner } from 'lib/api/hooks';
 import StepImporting from './step-importing';
 
-jest.mock( 'lib/api/hooks', () => ( {
-	useImportRunner: jest.fn(),
+vi.mock( 'lib/api/hooks', () => ( {
+	useImportRunner: vi.fn(),
 } ) );
 
-const mockUseImportRunner = useImportRunner as jest.MockedFunction< typeof useImportRunner >;
+const mockUseImportRunner = useImportRunner as MockedFunction< typeof useImportRunner >;
 
 describe( 'StepImporting', () => {
 	beforeEach( () => {
-		jest.clearAllMocks();
+		vi.clearAllMocks();
 	} );
 
 	test( 'imports every selected importer in one request', async () => {
-		const mutate = jest.fn();
+		const mutate = vi.fn();
 
 		mockUseImportRunner.mockReturnValue( {
 			mutate,
@@ -26,7 +28,7 @@ describe( 'StepImporting', () => {
 		render(
 			<StepImporting
 				step={ 4 }
-				setStep={ jest.fn() }
+				setStep={ vi.fn() }
 				options={ { importers: [ 'wordpress-old-slugs', 'safe-redirect-manager' ] } }
 			/>
 		);
@@ -43,7 +45,7 @@ describe( 'StepImporting', () => {
 	} );
 
 	test( 'only imports once when the parent re-renders with a new setStep', async () => {
-		const mutate = jest.fn();
+		const mutate = vi.fn();
 		const options = { importers: [ 'wordpress-old-slugs' ] };
 
 		mockUseImportRunner.mockReturnValue( {
@@ -53,19 +55,19 @@ describe( 'StepImporting', () => {
 			isError: false,
 		} as ReturnType< typeof useImportRunner > );
 
-		const { rerender } = render( <StepImporting step={ 5 } setStep={ jest.fn() } options={ options } /> );
+		const { rerender } = render( <StepImporting step={ 5 } setStep={ vi.fn() } options={ options } /> );
 
 		await waitFor( () => expect( mutate ).toHaveBeenCalledTimes( 1 ) );
 
-		rerender( <StepImporting step={ 5 } setStep={ jest.fn() } options={ options } /> );
-		rerender( <StepImporting step={ 5 } setStep={ jest.fn() } options={ options } /> );
+		rerender( <StepImporting step={ 5 } setStep={ vi.fn() } options={ options } /> );
+		rerender( <StepImporting step={ 5 } setStep={ vi.fn() } options={ options } /> );
 
 		expect( mutate ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	test( 'skips the step if there are no importers', async () => {
-		const mutate = jest.fn();
-		const setStep = jest.fn();
+		const mutate = vi.fn();
+		const setStep = vi.fn();
 
 		mockUseImportRunner.mockReturnValue( {
 			mutate,

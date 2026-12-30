@@ -1,4 +1,5 @@
-import '@testing-library/jest-dom';
+import { describe, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import ImportOptions from './import-options';
 
@@ -13,7 +14,7 @@ describe( 'ImportOptions', () => {
 		groupRows: [ { id: 1, name: 'Redirections' } ],
 		isJsonFile: () => false,
 		selectedSections: [],
-		onChange: jest.fn(),
+		onChange: vi.fn(),
 	};
 
 	it( 'shows redirect options for a valid _redirects file', () => {

@@ -1,4 +1,5 @@
-const http = require( 'http' );
+import http from 'http';
+import { expect } from 'vitest';
 
 const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:8889';
 
@@ -58,4 +59,4 @@ function testItem( source, target ) {
 	} );
 }
 
-module.exports = testItem;
+export default testItem;

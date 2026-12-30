@@ -1,5 +1,7 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MockedFunction } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DatabaseError from './database-error';
 import * as stores from 'stores';
@@ -7,23 +9,25 @@ import * as useSettings from 'lib/api/hooks/use-settings';
 import type { DatabaseState } from 'stores/settings-store';
 
 // Mock dependencies using path aliases that match the component imports
-jest.mock( 'stores', () => ( {
-	useSettingsStore: jest.fn(),
-	useTableStore: jest.fn(),
-	useMessageStore: jest.fn(),
-	useUIStore: jest.fn(),
+vi.mock( 'stores', () => ( {
+	useSettingsStore: vi.fn(),
+	useTableStore: vi.fn(),
+	useMessageStore: vi.fn(),
+	useUIStore: vi.fn(),
 } ) );
-jest.mock( 'lib/api/hooks/use-settings', () => ( {
-	useDatabaseUpgrade: jest.fn(),
-	useSettings: jest.fn(),
-	useSettingsUpdate: jest.fn(),
+vi.mock( 'lib/api/hooks/use-settings', () => ( {
+	useDatabaseUpgrade: vi.fn(),
+	useSettings: vi.fn(),
+	useSettingsUpdate: vi.fn(),
 } ) );
-jest.mock( 'react-textarea-autosize', () => ( { value, readOnly, rows }: any ) => (
-	<textarea data-testid="error-details" value={ value } readOnly={ readOnly } rows={ rows } />
-) );
+vi.mock( 'react-textarea-autosize', () => ( {
+	default: ( { value, readOnly, rows }: any ) => (
+		<textarea data-testid="error-details" value={ value } readOnly={ readOnly } rows={ rows } />
+	),
+} ) );
 
-const mockUseSettingsStore = stores.useSettingsStore as jest.MockedFunction< typeof stores.useSettingsStore >;
-const mockUseDatabaseUpgrade = useSettings.useDatabaseUpgrade as jest.MockedFunction<
+const mockUseSettingsStore = stores.useSettingsStore as MockedFunction< typeof stores.useSettingsStore >;
+const mockUseDatabaseUpgrade = useSettings.useDatabaseUpgrade as MockedFunction<
 	typeof useSettings.useDatabaseUpgrade
 >;
 
@@ -66,11 +70,11 @@ function mockDatabaseState( database: Partial< DatabaseState > ) {
 }
 
 describe( 'DatabaseError Component', () => {
-	const mockOnRetry = jest.fn();
-	const mockMutate = jest.fn();
+	const mockOnRetry = vi.fn();
+	const mockMutate = vi.fn();
 
 	beforeEach( () => {
-		jest.clearAllMocks();
+		vi.clearAllMocks();
 
 		mockUseDatabaseUpgrade.mockReturnValue( {
 			mutate: mockMutate,

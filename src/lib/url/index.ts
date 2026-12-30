@@ -18,7 +18,7 @@ function parseUrlParts( url: string ): UrlParts {
 			host: parsed.host,
 			pathname: parsed.pathname,
 		};
-	} catch ( e ) {
+	} catch {
 		return {};
 	}
 }

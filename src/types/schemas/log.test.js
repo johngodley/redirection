@@ -7,6 +7,7 @@
  * (or grouped aggregate row) as serialised by the PHP REST endpoint.
  */
 
+import { describe, expect, test } from 'vitest';
 import { LogSchema, Error404Schema, LogListResponseSchema, Error404ListResponseSchema } from 'types/schemas/log';
 
 // ---------------------------------------------------------------------------

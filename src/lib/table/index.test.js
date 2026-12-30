@@ -1,3 +1,4 @@
+import { describe, expect, test, vi } from 'vitest';
 import { mergeWithTable, setTableSelected, clearSelected, removeDefaults, getDefaultTable } from 'lib/table';
 import { getPageUrl } from 'lib/wordpress-url';
 
@@ -18,7 +19,7 @@ global.Redirectioni10n = {
 	per_page: 25,
 };
 
-jest.mock( 'lib/wordpress-url' );
+vi.mock( 'lib/wordpress-url' );
 
 describe( 'tables', () => {
 	test( 'mergeWithTable leaves state alone with no params', () => {
@@ -39,7 +40,7 @@ describe( 'tables', () => {
 		expect( state ).toEqual( NEW_TABLE );
 	} );
 
-	test( 'mergeWithTable with param changes just that param', () => {
+	test( 'mergeWithTable with a default order changes just that param', () => {
 		const state = mergeWithTable( NEW_TABLE, { per_page: 50 }, 'name' );
 
 		expect( state ).toEqual( Object.assign( {}, NEW_TABLE, { per_page: 50 } ) );

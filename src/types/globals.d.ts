@@ -14,7 +14,7 @@ interface RedirectionApi {
 	current: string;
 	site_health: string;
 	routes: {
-		[key: string]: string;
+		[ key: string ]: string;
 	};
 }
 
