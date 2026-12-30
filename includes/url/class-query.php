@@ -244,7 +244,8 @@ class Query {
 		$query = $this->get_query_after( $url );
 		$internal = $this->parse_str( $query );
 
-		wp_parse_str( self::until_null_byte( $query ), $params );
+		// A query of just `0` is treated as empty
+		wp_parse_str( self::until_null_byte( $query ? $query : '' ), $params );
 
 		// For exactness and due to the way parse_str works we go through and check any query param without a value
 		foreach ( $params as $key => $value ) {

@@ -43,6 +43,13 @@ class NullByteTest extends TestCase {
 		$this->assertTrue( ( new Query( '/test', $flags ) )->is_match( "/test?\0", $flags ) );
 	}
 
+	public function testQueryOfZeroIsIgnored() {
+		$flags = new SourceFlags();
+
+		$this->assertSame( [], ( new Query( '/test?0', $flags ) )->get() );
+		$this->assertTrue( ( new Query( '/test', $flags ) )->is_match( '/test?0', $flags ) );
+	}
+
 	public function testPassThroughToTargetWithNullByte() {
 		$server = $_SERVER;
 		$get = $_GET;
@@ -56,6 +63,11 @@ class NullByteTest extends TestCase {
 			],
 			$_GET
 		);
+
+		// WordPress parses these again, so they can't keep the null byte either
+		$this->assertSame( '/target?a=1&b=x', $_SERVER['REQUEST_URI'] );
+		$this->assertSame( '/target?a=1&b=x', $_SERVER['PATH_INFO'] );
+		$this->assertSame( 'a=1&b=x', $_SERVER['QUERY_STRING'] );
 
 		$_SERVER = $server;
 		$_GET = $get;

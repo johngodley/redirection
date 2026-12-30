@@ -29,16 +29,23 @@ class Pass extends Url {
 	public function process_internal( $target ) {
 		// Another URL on the server
 		$pos = strpos( $target, '?' );
+		$query_string = '';
+
+		if ( $pos !== false ) {
+			// WordPress parses these values again, so the query must not contain a null byte
+			$query_string = Query::until_null_byte( substr( $target, $pos + 1 ) );
+			$target = substr( $target, 0, $pos + 1 ) . $query_string;
+		}
+
 		$_SERVER['REQUEST_URI'] = $target;
 		$_SERVER['PATH_INFO'] = $target;
 
 		if ( $pos !== false ) {
-			$query_string = substr( $target, $pos + 1 );
 			$_SERVER['QUERY_STRING'] = $query_string;
 			$_SERVER['PATH_INFO'] = $target;
 
 			// Take the query params in the target and make them the params for this request
-			parse_str( Query::until_null_byte( $query_string ), $_GET );
+			parse_str( $query_string, $_GET );
 		}
 	}
 
