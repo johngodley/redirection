@@ -40,9 +40,7 @@ export type ImportSniffResult =
 type CsvSeparator = ',' | ';' | '|' | '\t';
 
 const CSV_SEPARATORS: CsvSeparator[] = [ ',', ';', '|', '\t' ];
-const JSON_SECTIONS = [ 'settings', 'groups', 'redirects', 'logs', 'errors_404' ] as const;
-
-type JsonSection = ( typeof JSON_SECTIONS )[ number ];
+type JsonSection = 'settings' | 'groups' | 'redirects' | 'logs' | 'errors_404';
 
 export function isJsonFile( file: File ) {
 	return file.name.toLowerCase().endsWith( '.json' );

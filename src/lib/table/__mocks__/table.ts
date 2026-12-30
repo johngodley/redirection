@@ -1,4 +1,5 @@
-export const setTableSelected = jest.fn();
-export const clearSelected = jest.fn();
-export const getDefaultTable = jest.fn();
-export const mergeWithTable = jest.fn();
+import { vi } from 'vitest';
+export const setTableSelected = vi.fn();
+export const clearSelected = vi.fn();
+export const getDefaultTable = vi.fn();
+export const mergeWithTable = vi.fn();

@@ -1,27 +1,29 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock, MockedFunction, MockInstance } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useGroupDropdown, useImporterList, useImportRunner } from 'lib/api/hooks';
 import { isJsonFile, sniffImportFile } from 'component/import-export/import-sniff';
 import useImportPage from './use-import-page';
 import type { ImportMutationVariables } from 'lib/api/hooks';
 
-jest.mock( 'lib/api/hooks', () => ( {
-	...jest.requireActual( 'lib/api/hooks' ),
-	useGroupDropdown: jest.fn(),
-	useImporterList: jest.fn(),
-	useImportRunner: jest.fn(),
+vi.mock( 'lib/api/hooks', async () => ( {
+	...( await vi.importActual< object >( 'lib/api/hooks' ) ),
+	useGroupDropdown: vi.fn(),
+	useImporterList: vi.fn(),
+	useImportRunner: vi.fn(),
 } ) );
 
-jest.mock( 'component/import-export/import-sniff', () => ( {
-	...jest.requireActual( 'component/import-export/import-sniff' ),
-	isJsonFile: jest.fn(),
-	sniffImportFile: jest.fn(),
+vi.mock( 'component/import-export/import-sniff', async () => ( {
+	...( await vi.importActual< object >( 'component/import-export/import-sniff' ) ),
+	isJsonFile: vi.fn(),
+	sniffImportFile: vi.fn(),
 } ) );
 
-const mockUseGroupDropdown = useGroupDropdown as jest.MockedFunction< typeof useGroupDropdown >;
-const mockUseImporterList = useImporterList as jest.MockedFunction< typeof useImporterList >;
-const mockUseImportRunner = useImportRunner as jest.MockedFunction< typeof useImportRunner >;
-const mockIsJsonFile = isJsonFile as jest.MockedFunction< typeof isJsonFile >;
-const mockSniffImportFile = sniffImportFile as jest.MockedFunction< typeof sniffImportFile >;
+const mockUseGroupDropdown = useGroupDropdown as MockedFunction< typeof useGroupDropdown >;
+const mockUseImporterList = useImporterList as MockedFunction< typeof useImporterList >;
+const mockUseImportRunner = useImportRunner as MockedFunction< typeof useImportRunner >;
+const mockIsJsonFile = isJsonFile as MockedFunction< typeof isJsonFile >;
+const mockSniffImportFile = sniffImportFile as MockedFunction< typeof sniffImportFile >;
 
 function getDeleteSourceEvent() {
 	const input = document.createElement( 'input' );
@@ -34,8 +36,8 @@ function getDeleteSourceEvent() {
 }
 
 describe( 'useImportPage', () => {
-	const mutate = jest.fn();
-	const reset = jest.fn();
+	const mutate = vi.fn();
+	const reset = vi.fn();
 	const plugin = {
 		id: 'wordpress',
 		name: 'WordPress permalink redirect',
@@ -62,14 +64,14 @@ describe( 'useImportPage', () => {
 				onSuccess?: ( data: any, variables: ImportMutationVariables ) => void;
 		  }
 		| undefined;
-	let confirmSpy: jest.SpiedFunction< typeof window.confirm >;
-	let refetchGroups: jest.Mock;
+	let confirmSpy: MockInstance< typeof window.confirm >;
+	let refetchGroups: Mock;
 
 	beforeEach( () => {
-		jest.clearAllMocks();
+		vi.clearAllMocks();
 		runnerOptions = undefined;
-		refetchGroups = jest.fn();
-		confirmSpy = jest.spyOn( window, 'confirm' ).mockImplementation( () => true );
+		refetchGroups = vi.fn();
+		confirmSpy = vi.spyOn( window, 'confirm' ).mockImplementation( () => true );
 
 		mockUseGroupDropdown.mockReturnValue( {
 			data: {
@@ -100,7 +102,7 @@ describe( 'useImportPage', () => {
 	} );
 
 	afterEach( () => {
-		jest.restoreAllMocks();
+		vi.restoreAllMocks();
 	} );
 
 	it( 'clears preview state and restores the default group when switching from a JSON file to a plugin importer', async () => {

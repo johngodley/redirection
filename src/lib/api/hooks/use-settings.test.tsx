@@ -1,3 +1,5 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import apiFetch from '@wp-plugin-lib/api-fetch';
@@ -5,11 +7,10 @@ import { getApiRequest, postApiRequest } from '@wp-plugin-lib/api-fetch/api-meth
 import { useSettingsStore } from 'stores';
 import { useSettings, useSettingsUpdate } from './use-settings';
 
-// These are automatically mocked, but the test needs the real store and schema
-jest.mock( 'stores', () => jest.requireActual( '../../../stores' ) );
-jest.mock( 'types', () => jest.requireActual( '../../../types' ) );
+// `stores` is mocked for every test, but this one needs the real store
+vi.mock( 'stores', async () => await vi.importActual( '../../../stores' ) );
 
-const mockApiFetch = apiFetch as unknown as jest.Mock;
+const mockApiFetch = apiFetch as unknown as Mock;
 const WARNING = 'Failed to open stream: No such file or directory';
 
 function createWrapper() {
@@ -30,8 +31,8 @@ describe( 'useSettingsUpdate', () => {
 
 	beforeEach( () => {
 		useSettingsStore.getState().reset();
-		( getApiRequest as jest.Mock ).mockReturnValue( { method: 'GET' } );
-		( postApiRequest as jest.Mock ).mockReturnValue( { method: 'POST' } );
+		( getApiRequest as Mock ).mockReturnValue( { method: 'GET' } );
+		( postApiRequest as Mock ).mockReturnValue( { method: 'POST' } );
 		mockApiFetch.mockImplementation( ( { method } ) =>
 			Promise.resolve(
 				method === 'POST' ? saveResponse : { settings: { location: '', token: 'old' }, installed: '/var/www/' }

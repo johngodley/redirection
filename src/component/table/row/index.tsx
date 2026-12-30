@@ -31,7 +31,7 @@ interface CheckColumnProps {
 	disabled: boolean;
 }
 
-const CheckColumn = memo( function CheckColumn( props: CheckColumnProps ) {
+const CheckColumn = memo( function MemoCheckColumn( props: CheckColumnProps ) {
 	const { isSaving, disabled, id, rowIndex, onSelect, onShiftSelect, isSelected } = props;
 
 	const handleClick = useCallback(

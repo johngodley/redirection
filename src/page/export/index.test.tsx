@@ -1,14 +1,17 @@
-import '@testing-library/jest-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MockedFunction } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { CardMetaItem } from 'component/import-export/card';
 import ExportPage from './index';
 import useExportPage from './use-export-page';
 import type { ExportFormat, ExportType } from './types';
 
-jest.mock( 'component/import-export/style.scss', () => ( {} ) );
-jest.mock( './use-export-page', () => jest.fn() );
+vi.mock( 'component/import-export/style.scss', () => ( {} ) );
+vi.mock( './use-export-page', () => ( { default: vi.fn() } ) );
 
-const mockUseExportPage = useExportPage as jest.MockedFunction< typeof useExportPage >;
+const mockUseExportPage = useExportPage as MockedFunction< typeof useExportPage >;
 
 function getSummaryMeta( exportTypes: ExportType[], format: ExportFormat ): CardMetaItem[] {
 	let exportTypeValue = 'Redirects';
@@ -36,7 +39,6 @@ function getSummaryMeta( exportTypes: ExportType[], format: ExportFormat ): Card
 describe( 'ExportPage', () => {
 	beforeEach( () => {
 		mockUseExportPage.mockImplementation( () => {
-			const React = require( 'react' ) as typeof import('react');
 			const [ selectedTypes, setSelectedTypes ] = React.useState< ExportType[] >( [] );
 			let availableFormats: ExportFormat[] = [];
 			let previewTotal: number | null = null;
@@ -91,7 +93,7 @@ describe( 'ExportPage', () => {
 					currentError: null,
 					lastResult: false,
 				},
-				onChange: jest.fn(),
+				onChange: vi.fn(),
 				onToggleType: ( nextType: ExportType ) =>
 					setSelectedTypes( ( current ) =>
 						current.includes( nextType )
@@ -99,8 +101,8 @@ describe( 'ExportPage', () => {
 							: [ ...current, nextType ]
 					),
 				onToggleAllTypes: ( enabled: boolean ) => setSelectedTypes( enabled ? [ 'redirect', 'log' ] : [] ),
-				onDownload: jest.fn(),
-				onView: jest.fn(),
+				onDownload: vi.fn(),
+				onView: vi.fn(),
 			};
 		} );
 	} );

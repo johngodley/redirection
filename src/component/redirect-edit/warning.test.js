@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { isRegex, getWarningFromState } from './warning';
 
 describe( 'redirect warnings', () => {
@@ -42,19 +43,9 @@ describe( 'redirect warnings', () => {
 			expect( getWarningFromState( values ) ).toHaveLength( 1 );
 		} );
 
-		// test( 'detect regex without flag in URL', () => {
-		// 	const values = { url: 'this$', flag_regex: false };
-		// 	expect( getWarningFromState( values ) ).toHaveLength( 1 );
-		// } );
-
 		test( 'detect greedy regex in URL', () => {
 			const values = { url: '/this*', flag_regex: true };
 			expect( getWarningFromState( values ) ).toHaveLength( 2 );
 		} );
-
-		// test( 'detect redirect everything', () => {
-		// 	const values = { url: '/(.*)', flag_regex: true };
-		// 	expect( getWarningFromState( values ) ).toHaveLength( 1 );
-		// } );
 	} );
 } );

@@ -70,7 +70,7 @@ export const getWarningFromState = ( item: any ): React.ReactNode[] => {
 					) }
 				</ExternalLink>
 			);
-		} catch ( e ) {
+		} catch {
 			// Invalid URL, skip warning
 		}
 	}

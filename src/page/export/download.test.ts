@@ -1,3 +1,4 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copyText } from './download';
 
 describe( 'copyText', () => {
@@ -14,11 +15,11 @@ describe( 'copyText', () => {
 			value: originalExecCommand,
 		} );
 		document.body.innerHTML = '';
-		jest.restoreAllMocks();
+		vi.restoreAllMocks();
 	} );
 
 	it( 'uses the clipboard api when available', async () => {
-		const writeText = jest.fn().mockResolvedValue( undefined );
+		const writeText = vi.fn().mockResolvedValue( undefined );
 
 		Object.defineProperty( navigator, 'clipboard', {
 			configurable: true,
@@ -31,7 +32,7 @@ describe( 'copyText', () => {
 	} );
 
 	it( 'falls back to execCommand when the clipboard api is unavailable', async () => {
-		const execCommand = jest.fn().mockReturnValue( true );
+		const execCommand = vi.fn().mockReturnValue( true );
 
 		Object.defineProperty( navigator, 'clipboard', {
 			configurable: true,

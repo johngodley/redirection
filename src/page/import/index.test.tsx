@@ -1,12 +1,14 @@
-import '@testing-library/jest-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MockedFunction } from 'vitest';
+import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import ImportPage from './index';
 import useImportPage from './use-import-page';
 
-jest.mock( 'component/import-export/style.scss', () => ( {} ) );
-jest.mock( './use-import-page', () => jest.fn() );
+vi.mock( 'component/import-export/style.scss', () => ( {} ) );
+vi.mock( './use-import-page', () => ( { default: vi.fn() } ) );
 
-const mockUseImportPage = useImportPage as jest.MockedFunction< typeof useImportPage >;
+const mockUseImportPage = useImportPage as MockedFunction< typeof useImportPage >;
 
 const getImportPageValue = () => ( {
 	state: {
@@ -44,21 +46,21 @@ const getImportPageValue = () => ( {
 	},
 	fileInputRef: { current: null },
 	importingStatus: 'idle' as const,
-	onAddFileClick: jest.fn(),
-	onCancel: jest.fn(),
-	onClearFile: jest.fn(),
-	onClearPaste: jest.fn(),
-	onDragEnter: jest.fn(),
-	onDragLeave: jest.fn(),
-	onDragOver: jest.fn(),
-	onDrop: jest.fn(),
-	onFileInputChange: jest.fn(),
-	onImport: jest.fn(),
-	onOptionsChange: jest.fn(),
-	onSelectFileImporter: jest.fn(),
-	onSelectPasteImporter: jest.fn(),
-	onPasteTextChange: jest.fn(),
-	onSelectPlugin: jest.fn(),
+	onAddFileClick: vi.fn(),
+	onCancel: vi.fn(),
+	onClearFile: vi.fn(),
+	onClearPaste: vi.fn(),
+	onDragEnter: vi.fn(),
+	onDragLeave: vi.fn(),
+	onDragOver: vi.fn(),
+	onDrop: vi.fn(),
+	onFileInputChange: vi.fn(),
+	onImport: vi.fn(),
+	onOptionsChange: vi.fn(),
+	onSelectFileImporter: vi.fn(),
+	onSelectPasteImporter: vi.fn(),
+	onPasteTextChange: vi.fn(),
+	onSelectPlugin: vi.fn(),
 } );
 
 describe( 'ImportPage', () => {

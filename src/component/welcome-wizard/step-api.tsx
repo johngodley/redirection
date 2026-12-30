@@ -20,7 +20,7 @@ export default function StepAPI( { setStep, step }: StepApiProps ) {
 		api = new URL( window.Redirectioni10n.api.WP_API_root );
 		home = new URL( window.Redirectioni10n.pluginBaseUrl );
 		current = new URL( window.location.href );
-	} catch ( e ) {
+	} catch {
 		// Ignore malformed URLs - warning will not be shown
 	}
 

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import getFirstApi, { hasWorkingApi } from './first-api';
 
 describe( 'welcome wizard first API helpers', () => {

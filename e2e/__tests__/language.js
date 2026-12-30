@@ -1,8 +1,8 @@
-const testItem = require( '../util' );
+import { describe, test } from 'vitest';
+import testItem from '../util';
+import suite from './language.json';
 
 describe( 'Language Redirect Tester', () => {
-	const suite = require( './language.json' );
-
 	test.each( suite )( 'Case %#: %s', ( comment, { source, target } ) => {
 		return testItem( source, target );
 	} );

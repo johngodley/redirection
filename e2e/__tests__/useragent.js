@@ -1,8 +1,8 @@
-const testItem = require( '../util' );
+import { describe, test } from 'vitest';
+import testItem from '../util';
+import suite from './useragent.json';
 
 describe( 'UserAgent Redirect Tester', () => {
-	const suite = require( './useragent.json' );
-
 	test.each( suite )( 'Case %#: %s', ( comment, { source, target } ) => {
 		return testItem( source, target );
 	} );

@@ -1,29 +1,31 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock, MockedFunction } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useExport, useExportPreview, useGroupDropdown } from 'lib/api/hooks';
 import useExportPage from './use-export-page';
 
-jest.mock( 'lib/api/hooks', () => ( {
-	...jest.requireActual( 'lib/api/hooks' ),
-	useExport: jest.fn(),
-	useExportPreview: jest.fn(),
-	useGroupDropdown: jest.fn(),
+vi.mock( 'lib/api/hooks', async () => ( {
+	...( await vi.importActual< object >( 'lib/api/hooks' ) ),
+	useExport: vi.fn(),
+	useExportPreview: vi.fn(),
+	useGroupDropdown: vi.fn(),
 } ) );
-const mockUseExport = useExport as jest.MockedFunction< typeof useExport >;
-const mockUseExportPreview = useExportPreview as jest.MockedFunction< typeof useExportPreview >;
-const mockUseGroupDropdown = useGroupDropdown as jest.MockedFunction< typeof useGroupDropdown >;
+const mockUseExport = useExport as MockedFunction< typeof useExport >;
+const mockUseExportPreview = useExportPreview as MockedFunction< typeof useExportPreview >;
+const mockUseGroupDropdown = useGroupDropdown as MockedFunction< typeof useGroupDropdown >;
 
 describe( 'useExportPage', () => {
 	let previewTotal = 9;
 	let previewError = false;
-	let previewRefetch: jest.Mock;
-	let exportReset: jest.Mock;
+	let previewRefetch: Mock;
+	let exportReset: Mock;
 
 	beforeEach( () => {
-		jest.clearAllMocks();
+		vi.clearAllMocks();
 		previewTotal = 9;
 		previewError = false;
-		previewRefetch = jest.fn();
-		exportReset = jest.fn();
+		previewRefetch = vi.fn();
+		exportReset = vi.fn();
 
 		mockUseGroupDropdown.mockReturnValue( {
 			data: {
@@ -35,7 +37,7 @@ describe( 'useExportPage', () => {
 		} as any );
 
 		mockUseExport.mockReturnValue( {
-			mutate: jest.fn(),
+			mutate: vi.fn(),
 			reset: exportReset,
 			isPending: false,
 		} as any );

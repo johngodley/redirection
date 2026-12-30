@@ -6,9 +6,10 @@
  * have the site domain prepended — only relative paths get the domain prepended.
  */
 
+import { describe, expect, test, vi } from 'vitest';
 import { getUrl, getTarget } from 'page/logs/columns';
 
-jest.mock( 'lib/wordpress-url', () => ( {
+vi.mock( 'lib/wordpress-url', () => ( {
 	getServerUrl: ( domain, path ) => domain.replace( /\/$/, '' ) + '/' + path.replace( /^\//, '' ),
 	getOrigin: ( domain ) => {
 		if ( ! domain ) {
@@ -19,7 +20,7 @@ jest.mock( 'lib/wordpress-url', () => ( {
 } ) );
 
 // ExternalLink renders as a plain span — we inspect JSX props via result.props
-jest.mock( '@wp-plugin-components', () => ( {
+vi.mock( '@wp-plugin-components', () => ( {
 	ExternalLink: 'ExternalLink',
 } ) );
 
