@@ -96,7 +96,14 @@ class Htaccess {
 
 		if ( $existing !== false ) {
 			if ( preg_match( self::INSERT_REGEX, $existing ) > 0 ) {
-				$text = (string) preg_replace( self::INSERT_REGEX, str_replace( '$', '\\$', $text ), $existing );
+				// A callback stops `$1` or `\0` in a redirect being expanded as a backreference
+				$text = (string) preg_replace_callback(
+					self::INSERT_REGEX,
+					static function () use ( $text ) {
+						return $text;
+					},
+					$existing
+				);
 			} else {
 				$text = $text . "\n" . trim( $existing );
 			}

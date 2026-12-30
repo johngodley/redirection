@@ -1132,6 +1132,40 @@ class RedirectTest extends WP_UnitTestCase {
 		$this->assertEquals( [ 'source' => [ 'flag_case' => true, 'flag_regex' => false, 'flag_query' => 'ignore', 'flag_trailing' => true ] ], $data );
 	}
 
+	public function testChangingMatchTypeWithoutActionDataClearsIt() {
+		global $wpdb;
+
+		$target = 'a:1:{s:8:"url_from";s:7:"/stored";}';
+		$item = $this->createRedirect( [ 'action_data' => [ 'url' => '/target' ] ] );
+		$wpdb->update( $wpdb->prefix . 'redirection_items', [ 'action_data' => $target ], [ 'id' => $item->get_id() ] );
+
+		$result = Red_Item::get_by_id( $item->get_id() )->update( $this->getRedirectData( [ 'match_type' => 'referrer' ] ) );
+
+		$this->assertTrue( $result );
+		// get_row, as get_var returns null for an empty string
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT action_data FROM {$wpdb->prefix}redirection_items WHERE id=%d", $item->get_id() ) );
+		$this->assertSame( '', $row->action_data );
+	}
+
+	public function testStoredMatchDataNeverCreatesObjects() {
+		$gadget = new class() {
+			public static $woken = 0;
+
+			public function __wakeup() {
+				self::$woken++;
+			}
+		};
+		$class = get_class( $gadget );
+		$object = 'O:' . strlen( $class ) . ':"' . $class . '":0:{}';
+
+		foreach ( [ 'referrer', 'page', 'login' ] as $type ) {
+			\Redirection\Compare\Compare::create( $type, $object );
+			\Redirection\Compare\Compare::create( $type, 'a:1:{s:3:"url";' . $object . '}' );
+		}
+
+		$this->assertSame( 0, $class::$woken );
+	}
+
 	public function testMatchDataSaved() {
 		global $wpdb;
 

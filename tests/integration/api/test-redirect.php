@@ -97,6 +97,21 @@ class RedirectionApiRedirectTest extends Redirection_Api_Test {
 		}
 	}
 
+	public function testBulkDeleteNeedsDeleteCapability() {
+		$this->createAB( 0 );
+		$id = $this->createMatch( [ 'url' => '/test' ] )->get_id();
+
+		$this->setEditor();
+		$this->add_capability( Redirection_Capabilities::CAP_REDIRECT_ADD );
+
+		// A body parameter overrides the URL, and must not be treated as `delete` after the permission check
+		$this->callApi( 'bulk/redirect/enable', [ 'bulk' => 'delete ', 'items' => [ $id ] ], 'POST' );
+		$this->callApi( 'bulk/redirect/enable', [ 'bulk' => 'delete ', 'global' => true ], 'POST' );
+		$this->clear_capability();
+
+		$this->assertNotFalse( Red_Item::get_by_id( $id ) );
+	}
+
 	public function testListNoParams() {
 		$this->createAB();
 		$result = $this->callApi( 'redirect' );

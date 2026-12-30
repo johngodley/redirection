@@ -88,14 +88,19 @@ trait FromUrl {
 	 */
 	private function load_data( $values ) {
 		if ( is_string( $values ) ) {
-			$values = unserialize( $values ); // phpcs:ignore
+			// Stored data is only ever arrays and scalars, so never create objects
+			$values = @unserialize( $values, [ 'allowed_classes' => false ] ); // phpcs:ignore
+		}
+
+		if ( ! is_array( $values ) ) {
+			return [];
 		}
 
 		if ( isset( $values['url'] ) ) {
 			$this->url = $values['url'];
 		}
 
-		return is_array( $values ) ? $values : [];
+		return $values;
 	}
 
 	/**

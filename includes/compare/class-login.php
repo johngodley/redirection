@@ -94,7 +94,8 @@ class Login extends Compare {
 	 */
 	public function load( $values ) {
 		if ( is_string( $values ) ) {
-			$values = @unserialize( $values );
+			// Stored data is only ever arrays and scalars, so never create objects
+			$values = @unserialize( $values, [ 'allowed_classes' => false ] );
 		}
 
 		if ( is_array( $values ) ) {

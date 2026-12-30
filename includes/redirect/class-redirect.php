@@ -690,6 +690,11 @@ class Redirect {
 			$old_group = $this->group_id;
 		}
 
+		// Stored action data is specific to the match type, so don't carry it over to a different type
+		if ( ! isset( $data['action_data'] ) && $data['match_type'] !== $this->get_match_type() ) {
+			$data['action_data'] = '';
+		}
+
 		// Save this
 		$data = apply_filters( 'redirection_update_redirect', $data );
 		if ( isset( $data['match_data'] ) && is_array( $data['match_data'] ) && count( $data['match_data'] ) > 0 ) {

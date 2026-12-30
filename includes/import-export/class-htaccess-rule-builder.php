@@ -57,7 +57,7 @@ class HtaccessRuleBuilder {
 	 * @return array<string>
 	 */
 	private function add_referrer( $item, $match_object ) {
-		$from = $this->get_from( $item, true );
+		list( $from, $conditions ) = $this->get_source( $item );
 
 		if ( ( $match_object->url_from === '' && $match_object->url_notfrom === '' ) || $match_object->referrer === '' ) {
 			return [];
@@ -69,7 +69,9 @@ class HtaccessRuleBuilder {
 			return [];
 		}
 
-		return $this->get_rules( $item, $from, $to, [ sprintf( 'RewriteCond %%{HTTP_REFERER} %s [NC]', $referrer ) ] );
+		$conditions[] = sprintf( 'RewriteCond %%{HTTP_REFERER} %s [NC]', $referrer );
+
+		return $this->get_rules( $item, $from, $to, $conditions );
 	}
 
 	/**
@@ -78,7 +80,7 @@ class HtaccessRuleBuilder {
 	 * @return array<string>
 	 */
 	private function add_agent( $item, $match_object ) {
-		$from = $this->get_from( $item, false );
+		list( $from, $conditions ) = $this->get_source( $item );
 
 		if ( ( $match_object->url_from === '' && $match_object->url_notfrom === '' ) || $match_object->agent === '' ) {
 			return [];
@@ -90,7 +92,9 @@ class HtaccessRuleBuilder {
 			return [];
 		}
 
-		return $this->get_rules( $item, $from, $to, [ sprintf( 'RewriteCond %%{HTTP_USER_AGENT} %s [NC]', $agent ) ] );
+		$conditions[] = sprintf( 'RewriteCond %%{HTTP_USER_AGENT} %s [NC]', $agent );
+
+		return $this->get_rules( $item, $from, $to, $conditions );
 	}
 
 	/**
@@ -102,7 +106,8 @@ class HtaccessRuleBuilder {
 		$conditions = [];
 		$host = wp_parse_url( $match_object->server, PHP_URL_HOST );
 		if ( is_string( $host ) ) {
-			$conditions[] = sprintf( 'RewriteCond %%{HTTP_HOST} ^%s$ [NC]', preg_quote( $host, '/' ) );
+			// A literal space would split the pattern into two arguments
+			$conditions[] = sprintf( 'RewriteCond %%{HTTP_HOST} ^%s$ [NC]', str_replace( ' ', '\\s', preg_quote( $host, '/' ) ) );
 		}
 
 		return $this->add_url( $item, $match_object->url_from, $conditions );
@@ -115,27 +120,11 @@ class HtaccessRuleBuilder {
 	 * @return array<string>
 	 */
 	private function add_url( $item, $target_url, array $conditions = [] ) {
-		$url = $item->get_url();
-
-		if ( $item->is_regex() === false && strpos( $url, '?' ) !== false ) {
-			$url_parts = wp_parse_url( $url );
-
-			if ( isset( $url_parts['path'] ) ) {
-				$url = $url_parts['path'];
-				$query = isset( $url_parts['query'] ) ? $url_parts['query'] : '';
-				$conditions[] = sprintf( 'RewriteCond %%{QUERY_STRING} ^%s$', $query );
-			}
-		}
-
+		list( $from, $query_conditions ) = $this->get_source( $item );
 		$to = '';
 		$match_data = $item->get_match_data();
 		if ( $match_data !== null && $target_url !== '' ) {
 			$to = $this->target_builder->build( $item->get_action_type(), $target_url, $item->get_action_code(), $match_data );
-		}
-
-		$from = $this->encoder->encode_from( $url, $item->source_flags !== null && $item->source_flags->is_ignore_trailing() );
-		if ( $item->is_regex() ) {
-			$from = $this->encoder->encode_regex( $item->get_url() );
 		}
 
 		// A condition without a rule would apply to the next redirect's rule
@@ -143,7 +132,45 @@ class HtaccessRuleBuilder {
 			return [];
 		}
 
-		return $this->get_rules( $item, trim( $from ), trim( $to ), $conditions );
+		return $this->get_rules( $item, trim( $from ), trim( $to ), array_merge( $conditions, $query_conditions ) );
+	}
+
+	/**
+	 * Turn a query string into a pattern. Apache matches it as sent by the browser, which is still encoded.
+	 *
+	 * @param string $query Decoded query string.
+	 * @return string
+	 */
+	private function encode_query( $query ) {
+		// Encode what a browser would, plus any `%` that doesn't start an encoding
+		$query = (string) preg_replace_callback(
+			'/%(?![0-9A-Fa-f]{2})|[^\x21\x23-\x3B\x3D\x3F-\x7E]+/',
+			static function ( $matches ) {
+				return rawurlencode( $matches[0] );
+			},
+			$query
+		);
+		$query = (string) preg_replace( '/[.\\\\+*?\[\]^$(){}|]/', '\\\\$0', $query );
+
+		// A space can be sent as either
+		return str_replace( '%20', '(?:%20|\\+)', $query );
+	}
+
+	/**
+	 * Is the pattern of a rule or condition one that Apache can use? A bad pattern stops the whole site working.
+	 *
+	 * @param string $line Rule or condition.
+	 * @return bool
+	 */
+	private function is_valid_line( $line ) {
+		// Check the line as it will be written to the file
+		$line = $this->encoder->sanitize_redirect( $line );
+
+		if ( preg_match( '@^Rewrite(?:Rule|Cond \S+) !?(\S+)(?: |$)@', $line, $matches ) !== 1 ) {
+			return false;
+		}
+
+		return @preg_match( "\x01" . $matches[1] . "\x01", '' ) !== false;
 	}
 
 	/**
@@ -153,7 +180,7 @@ class HtaccessRuleBuilder {
 	 * @param string $from Source.
 	 * @param string $to Target and flags.
 	 * @param array<string> $conditions Conditions for the rule.
-	 * @return array<string>
+	 * @return array<string> Lines, or nothing if any of them would break the server.
 	 */
 	private function get_rules( $item, $from, $to, array $conditions ) {
 		$rules = $item->is_regex() ? HostBoundary::get_rules( $from, $to ) : [ [ $from, $to ] ];
@@ -165,24 +192,43 @@ class HtaccessRuleBuilder {
 			$lines = array_merge( $lines, $conditions, [ sprintf( 'RewriteRule %s %s', $rule_from, $rule_to ) ] );
 		}
 
+		// Dropping only a condition would widen the rule, so drop the whole redirect
+		foreach ( $lines as $line ) {
+			if ( ! $this->is_valid_line( $line ) ) {
+				return [];
+			}
+		}
+
 		return $lines;
 	}
 
 	/**
+	 * Get the source pattern of a redirect, and any conditions it needs. A rule can't match a query string, so a plain
+	 * source with one has it checked by a condition.
+	 *
 	 * @param mixed $item Redirect item.
-	 * @param bool $use_from_encoding
-	 * @return string
+	 * @return array{string, array<string>}
 	 */
-	private function get_from( $item, $use_from_encoding ) {
+	private function get_source( $item ) {
+		$url = $item->get_url();
+
 		if ( $item->is_regex() ) {
-			return $this->encoder->encode_regex( ltrim( $item->get_url(), '/' ) );
+			return [ $this->encoder->encode_regex( $url ), [] ];
 		}
 
-		if ( $use_from_encoding ) {
-			return $this->encoder->encode_from( ltrim( $item->get_url(), '/' ), $item->source_flags !== null && $item->source_flags->is_ignore_trailing() );
+		$conditions = [];
+
+		if ( strpos( $url, '?' ) !== false ) {
+			$url_parts = wp_parse_url( $url );
+
+			if ( isset( $url_parts['path'] ) ) {
+				$url = $url_parts['path'];
+				$query = isset( $url_parts['query'] ) ? $url_parts['query'] : '';
+				$conditions[] = sprintf( 'RewriteCond %%{QUERY_STRING} ^%s$', $this->encode_query( $query ) );
+			}
 		}
 
-		return $this->encoder->encode_path( ltrim( $item->get_url(), '/' ) );
+		return [ $this->encoder->encode_from( $url, $item->source_flags !== null && $item->source_flags->is_ignore_trailing() ), $conditions ];
 	}
 
 	/**

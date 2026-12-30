@@ -55,6 +55,138 @@ class HtaccessRuleBuilderTest extends TestCase {
 		};
 	}
 
+	private function build( array $args, array $match = [] ) {
+		$builder = new HtaccessRuleBuilder( new HtaccessEncoder(), new HtaccessTargetBuilder() );
+		$match = (object) array_merge( [ 'url' => '/target' ], $match );
+
+		return $builder->build_for_item( $this->get_item( array_merge( [ 'match_type' => 'url' ], $args ), $match ) );
+	}
+
+	public function testQueryConditionIsEscapedAndEncoded() {
+		$lines = $this->build( [ 'url' => '/a?q=hello world&x=(&y=é"<>&z=50%' ] );
+
+		$this->assertSame( 'RewriteCond %{QUERY_STRING} ^q=hello(?:%20|\+)world&x=\(&y=%C3%A9%22%3C%3E&z=50%25$', $lines[0] );
+	}
+
+	public function testServerHostSpaceDoesNotSplitThePattern() {
+		$lines = $this->build(
+			[
+				'match_type' => 'server',
+				'url' => '/a',
+			],
+			[
+				'server' => 'http://bad host',
+				'url_from' => '/target',
+			]
+		);
+
+		$this->assertSame( 'RewriteCond %{HTTP_HOST} ^bad\shost$ [NC]', $lines[0] );
+	}
+
+	public function testRedirectWithInvalidPatternIsLeftOut() {
+		// Doesn't compile
+		$this->assertSame(
+			[],
+			$this->build(
+				[
+					'url' => '/a(',
+					'regex' => true,
+				]
+			)
+		);
+		// Only stops compiling once `>` is removed from the line
+		$this->assertSame(
+			[],
+			$this->build(
+				[
+					'url' => '^/(?<name>a)',
+					'regex' => true,
+				]
+			)
+		);
+		// Nothing left of the pattern
+		$this->assertSame(
+			[],
+			$this->build(
+				[
+					'url' => '/',
+					'regex' => true,
+				]
+			)
+		);
+		// Bad condition on a good source
+		$this->assertSame(
+			[],
+			$this->build(
+				[
+					'match_type' => 'agent',
+					'url' => '/a',
+				],
+				[
+					'agent' => '!(',
+					'regex' => true,
+					'url_from' => '/target',
+					'url_notfrom' => '',
+				]
+			)
+		);
+	}
+
+	public function testLeadingQuoteInRegexIsEscaped() {
+		$lines = $this->build(
+			[
+				'match_type' => 'agent',
+				'url' => '/a',
+			],
+			[
+				'agent' => '"bot',
+				'regex' => true,
+				'url_from' => '/target',
+				'url_notfrom' => '',
+			]
+		);
+
+		$this->assertSame( 'RewriteCond %{HTTP_USER_AGENT} \"bot [NC]', $lines[0] );
+	}
+
+	public function testAgentSourceIsAnchored() {
+		$lines = $this->build(
+			[
+				'match_type' => 'agent',
+				'url' => '/ag',
+			],
+			[
+				'agent' => 'bot',
+				'regex' => false,
+				'url_from' => '/target',
+				'url_notfrom' => '',
+			]
+		);
+
+		$this->assertSame( 'RewriteRule ^ag$ /target [R=301,L]', $lines[1] );
+	}
+
+	public function testReferrerAndAgentQueryIsACondition() {
+		foreach ( [ 'referrer', 'agent' ] as $type ) {
+			$lines = $this->build(
+				[
+					'match_type' => $type,
+					'url' => '/a?x=1',
+				],
+				[
+					$type => 'bot',
+					'regex' => false,
+					'url_from' => '/target',
+					'url_notfrom' => '',
+				]
+			);
+
+			$this->assertCount( 3, $lines );
+			$this->assertSame( 'RewriteCond %{QUERY_STRING} ^x=1$', $lines[0] );
+			$this->assertSame( 'RewriteRule ^a$ /target [R=301,L]', $lines[2] );
+		}
+	}
+
 	public function testBuildForUrlItemReturnsRuleAndQueryCondition() {
 		$builder = new HtaccessRuleBuilder( new HtaccessEncoder(), new HtaccessTargetBuilder() );
 		$item = $this->get_item(
