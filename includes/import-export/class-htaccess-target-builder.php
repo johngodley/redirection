@@ -95,10 +95,12 @@ class HtaccessTargetBuilder {
 			return '';
 		}
 
+		// A permalink may already be encoded, or have characters that need it. Either way Apache mustn't encode it again
+		$target = $this->encoder->encode_target( $path );
 		$flags = [ sprintf( 'R=%d', $code ), 'L' ];
-		$flags = $this->get_source_flags( $flags, $match_data['source'], $data );
+		$flags = $this->get_source_flags( $flags, $match_data['source'], $target );
 
-		return $this->add_flags( $this->encoder->encode_path( $path ), $flags );
+		return $this->add_flags( $target, $flags );
 	}
 
 	/**

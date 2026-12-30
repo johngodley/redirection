@@ -100,4 +100,22 @@ class HtaccessTargetBuilderTest extends TestCase {
 			$builder->build( 'random', '', 302, $this->get_match_data() )
 		);
 	}
+
+	public function testRandomPermalinkIsNotEncodedTwice() {
+		$permalinks = [
+			'/café/' => '/caf%C3%A9/ [R=302,L,NE]',
+			'/%e3%81%82/' => '/%e3%81%82/ [R=302,L,NE]',
+		];
+
+		foreach ( $permalinks as $path => $expected ) {
+			$builder = new HtaccessTargetBuilder(
+				new HtaccessEncoder(),
+				static function () use ( $path ) {
+					return $path;
+				}
+			);
+
+			$this->assertEquals( $expected, $builder->build( 'random', '', 302, $this->get_match_data() ), $path );
+		}
+	}
 }
