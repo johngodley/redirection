@@ -144,6 +144,46 @@ class NginxTest extends WP_UnitTestCase {
 		];
 	}
 
+	public function testCaptureAfterHostCannotChangeHost() {
+		$match_data = wp_json_encode( [ 'source' => [ 'flag_regex' => true ] ] );
+		$nginx = new Nginx();
+		$redirects = [ new Red_Item( (object) [ 'match_type' => 'url', 'id' => 1, 'regex' => true, 'action_type' => 'url', 'url' => '^/old(.*)$', 'action_data' => 'https://example.test$1', 'action_code' => 301, 'match_data' => $match_data ] ) ];
+
+		$file = $nginx->get_data( $redirects, [] );
+		$lines = explode( "\n", $file );
+
+		$this->assertEquals( 'rewrite (?=^/old(.*)$)(*COMMIT)(?(1)(?:(?=(?s:.*)\z\1)|(?s:.*?)(?=/)\1)) https://example.test$1 permanent;', trim( $lines[5] ) );
+		$this->assertEquals( 'rewrite ^/old(.*)$ https://example.test/$1 permanent;', trim( $lines[6] ) );
+	}
+
+	public function testLeadingCaptureCannotGiveScheme() {
+		$match_data = wp_json_encode( [ 'source' => [ 'flag_regex' => true ] ] );
+		$nginx = new Nginx();
+		$redirects = [ new Red_Item( (object) [ 'match_type' => 'url', 'id' => 1, 'regex' => true, 'action_type' => 'url', 'url' => '^/out/(.*)$', 'action_data' => '$1', 'action_code' => 301, 'match_data' => $match_data ] ) ];
+
+		$file = $nginx->get_data( $redirects, [] );
+		$lines = explode( "\n", $file );
+
+		$this->assertEquals( 'rewrite (?=^/out/(.*)$)(*COMMIT)(?(1)(?:(?=(?s:.*)\z\1)|(?s:.*?)(?=/)\1)) /.$1 permanent;', trim( $lines[5] ) );
+		$this->assertEquals( 'rewrite ^/out/(.*)$ ./$1 permanent;', trim( $lines[6] ) );
+	}
+
+	public function testConditionalRedirectHasBothRules() {
+		$match_data = wp_json_encode( [ 'source' => [ 'flag_regex' => true ] ] );
+		$nginx = new Nginx();
+
+		foreach ( [ 'agent', 'referrer' ] as $type ) {
+			$action_data = serialize( [ $type => 'test', 'regex' => false, 'url_from' => 'https://example.test$1', 'url_notfrom' => '' ] );
+			$redirects = [ new Red_Item( (object) [ 'match_type' => $type, 'id' => 1, 'regex' => true, 'action_type' => 'url', 'url' => '^/old(.*)$', 'action_data' => $action_data, 'action_code' => 301, 'match_data' => $match_data ] ) ];
+
+			$lines = explode( "\n", $nginx->get_data( $redirects, [] ) );
+
+			$this->assertEquals( 'rewrite (?=^/old(.*)$)(*COMMIT)(?(1)(?:(?=(?s:.*)\z\1)|(?s:.*?)(?=/)\1)) https://example.test$1 permanent;', trim( $lines[6] ), $type );
+			$this->assertEquals( 'rewrite ^/old(.*)$ https://example.test/$1 permanent;', trim( $lines[7] ), $type );
+			$this->assertEquals( '}', trim( $lines[8] ), $type );
+		}
+	}
+
 	/**
 	 * @dataProvider regexSourceProvider
 	 */

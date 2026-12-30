@@ -69,10 +69,7 @@ class HtaccessRuleBuilder {
 			return [];
 		}
 
-		return [
-			sprintf( 'RewriteCond %%{HTTP_REFERER} %s [NC]', $referrer ),
-			sprintf( 'RewriteRule %s %s', $from, $to ),
-		];
+		return $this->get_rules( $item, $from, $to, [ sprintf( 'RewriteCond %%{HTTP_REFERER} %s [NC]', $referrer ) ] );
 	}
 
 	/**
@@ -93,10 +90,7 @@ class HtaccessRuleBuilder {
 			return [];
 		}
 
-		return [
-			sprintf( 'RewriteCond %%{HTTP_USER_AGENT} %s [NC]', $agent ),
-			sprintf( 'RewriteRule %s %s', $from, $to ),
-		];
+		return $this->get_rules( $item, $from, $to, [ sprintf( 'RewriteCond %%{HTTP_USER_AGENT} %s [NC]', $agent ) ] );
 	}
 
 	/**
@@ -105,22 +99,22 @@ class HtaccessRuleBuilder {
 	 * @return array<string>
 	 */
 	private function add_server( $item, $match_object ) {
-		$lines = [];
+		$conditions = [];
 		$host = wp_parse_url( $match_object->server, PHP_URL_HOST );
 		if ( is_string( $host ) ) {
-			$lines[] = sprintf( 'RewriteCond %%{HTTP_HOST} ^%s$ [NC]', preg_quote( $host, '/' ) );
+			$conditions[] = sprintf( 'RewriteCond %%{HTTP_HOST} ^%s$ [NC]', preg_quote( $host, '/' ) );
 		}
 
-		return array_merge( $lines, $this->add_url( $item, $match_object->url_from ) );
+		return $this->add_url( $item, $match_object->url_from, $conditions );
 	}
 
 	/**
 	 * @param mixed $item Redirect item.
 	 * @param string $target_url Target URL.
+	 * @param array<string> $conditions Conditions for the rule.
 	 * @return array<string>
 	 */
-	private function add_url( $item, $target_url ) {
-		$lines = [];
+	private function add_url( $item, $target_url, array $conditions = [] ) {
 		$url = $item->get_url();
 
 		if ( $item->is_regex() === false && strpos( $url, '?' ) !== false ) {
@@ -129,7 +123,7 @@ class HtaccessRuleBuilder {
 			if ( isset( $url_parts['path'] ) ) {
 				$url = $url_parts['path'];
 				$query = isset( $url_parts['query'] ) ? $url_parts['query'] : '';
-				$lines[] = sprintf( 'RewriteCond %%{QUERY_STRING} ^%s$', $query );
+				$conditions[] = sprintf( 'RewriteCond %%{QUERY_STRING} ^%s$', $query );
 			}
 		}
 
@@ -144,8 +138,31 @@ class HtaccessRuleBuilder {
 			$from = $this->encoder->encode_regex( $item->get_url() );
 		}
 
-		if ( $to !== '' ) {
-			$lines[] = sprintf( 'RewriteRule %s %s', trim( $from ), trim( $to ) );
+		// A condition without a rule would apply to the next redirect's rule
+		if ( $to === '' ) {
+			return [];
+		}
+
+		return $this->get_rules( $item, trim( $from ), trim( $to ), $conditions );
+	}
+
+	/**
+	 * Get the lines for a rule. A regex may need more than one rule, and each one needs the conditions.
+	 *
+	 * @param mixed $item Redirect item.
+	 * @param string $from Source.
+	 * @param string $to Target and flags.
+	 * @param array<string> $conditions Conditions for the rule.
+	 * @return array<string>
+	 */
+	private function get_rules( $item, $from, $to, array $conditions ) {
+		$rules = $item->is_regex() ? HostBoundary::get_rules( $from, $to ) : [ [ $from, $to ] ];
+		$lines = [];
+
+		foreach ( $rules as list( $rule_from, $rule_to ) ) {
+			// Apache reads `%1` in a target as a capture from a condition, including the start of an encoding such as `%20`
+			$rule_to = (string) preg_replace( '/%(?=[0-9])/', '\\\\%', $rule_to );
+			$lines = array_merge( $lines, $conditions, [ sprintf( 'RewriteRule %s %s', $rule_from, $rule_to ) ] );
 		}
 
 		return $lines;

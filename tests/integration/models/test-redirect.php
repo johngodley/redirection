@@ -454,13 +454,191 @@ class RedirectTest extends WP_UnitTestCase {
 	 * @param string $request_url Request URL, encoded.
 	 * @param string $target Target URL.
 	 * @param string $action_type Action type.
+	 * @param string $source Source regex.
 	 * @return Red_Action|false
 	 */
-	private function getRegexAction( $request_url, $target, $action_type = 'url' ) {
+	private function getRegexAction( $request_url, $target, $action_type = 'url', $source = '^/old/(.*)$' ) {
 		$request = new Red_Url_Request( $request_url );
-		$item = new Red_Item( (object) [ 'match_type' => 'url', 'id' => 1, 'regex' => true, 'action_type' => $action_type, 'url' => '^/old/(.*)$', 'match_url' => 'regex', 'action_data' => $target, 'action_code' => 301, 'status' => 'enabled' ] );
+		$item = new Red_Item( (object) [ 'match_type' => 'url', 'id' => 1, 'regex' => true, 'action_type' => $action_type, 'url' => $source, 'match_url' => 'regex', 'action_data' => $target, 'action_code' => 301, 'status' => 'enabled' ] );
 
 		return $item->get_match( $request->get_decoded_url(), $request->get_original_url() );
+	}
+
+	public function testRegexRequestTextCannotChangeTargetHost() {
+		$cases = [
+			[ '^/old', 'https://example.test', '/old', 'https://example.test' ],
+			[ '^/old', 'https://example.test', '/old.evil.test/x', 'https://example.test/.evil.test/x' ],
+			[ '^/old', 'https://example.test', '/old@evil.test/x', 'https://example.test/@evil.test/x' ],
+			[ '^/old', 'https://example.test', '/old%40evil.test/x', 'https://example.test/@evil.test/x' ],
+			[ '^/mig(.*)', 'https://example.test$1', '/mig.evil.test/x', 'https://example.test/.evil.test/x' ],
+			[ '^/pr', '//example.test', '/pr.evil.test/x', '//example.test/.evil.test/x' ],
+			[ '/old3', 'https://example.test/landing', '//evil.test/x/old3', 'https://example.test/landing' ],
+		];
+
+		foreach ( $cases as list( $source, $target, $request, $expected ) ) {
+			$action = $this->getRegexAction( $request, $target, 'url', $source );
+
+			$this->assertEquals( $expected, $action->get_target(), $request );
+		}
+	}
+
+	public function testRegexRequestTextCannotUseShortcodeInTargetWithHost() {
+		wp_set_current_user( self::factory()->user->create() );
+
+		$action = $this->getRegexAction( '/old@evil.test/?u=[userlogin]&i=[userid]', 'https://example.test', 'url', '^/old' );
+
+		$this->assertEquals( 'https://example.test/@evil.test/?u=[userlogin]&i=[userid]', $action->get_target() );
+	}
+
+	public function testPassRegexRequestTextCannotChangeFetchedHost() {
+		$requests = [
+			'/pass.evil.test/x' => 'https://example.test/.evil.test/x',
+			'/pass%2Eevil.test/x' => 'https://example.test/.evil.test/x',
+			'/pass@evil.test/x' => 'https://example.test/@evil.test/x',
+			'/pass%40evil.test/x' => 'https://example.test/@evil.test/x',
+		];
+
+		foreach ( $requests as $request => $expected ) {
+			$action = $this->getRegexAction( $request, 'https://example.test', 'pass', '^/pass' );
+
+			$this->assertEquals( $expected, $action->get_target(), $request );
+		}
+	}
+
+	public function testRegexRequestTextCannotChangeHostWithShortcode() {
+		$suffixes = [
+			'@evil.test/x' => '/@evil.test/x',
+			'.evil.test/x' => '/.evil.test/x',
+		];
+		$targets = [
+			[ '^/old', 'https://[lower]GOOD.EXAMPLE[/lower]', 'https://good.example' ],
+			[ '^/old(.*)$', 'https://[lower]GOOD.EXAMPLE[/lower]$1', 'https://good.example' ],
+			[ '^/old', '[lower]https://GOOD.EXAMPLE[/lower]', 'https://good.example' ],
+			[ '^/old(.*)$', '[lower]https://GOOD.EXAMPLE$1[/lower]', 'https://good.example' ],
+			[ '^/old', '[upper]https://good.example[/upper]', 'HTTPS://GOOD.EXAMPLE' ],
+			[ '^/old', 'https://[::1]', 'https://[::1]' ],
+		];
+
+		foreach ( $targets as list( $source, $target, $host ) ) {
+			foreach ( $suffixes as $suffix => $path ) {
+				$action = $this->getRegexAction( '/old' . $suffix, $target, 'pass', $source );
+				$expected = strpos( $target, '$1[/lower]' ) === false ? $host . $path : strtolower( $host . $path );
+
+				$this->assertEquals( $expected, $action->get_target(), $target . ' ' . $suffix );
+			}
+		}
+	}
+
+	public function testUnanchoredRegexCannotAddRequestTextBeforeShortcode() {
+		$target = '[lower]https://GOOD.EXAMPLE/landing[/lower]';
+
+		$this->assertEquals( 'https://good.example/landing', $this->getRegexAction( '//evil.test/x/old3', $target, 'url', '/old3' )->get_target() );
+		$this->assertFalse( $this->getRegexAction( '//evil.test/x/?a=%2Fold3', $target, 'url', '/old3' ) );
+	}
+
+	public function testRegexShortcodeInRelativeTargetCannotGiveHost() {
+		wp_set_current_user( 0 );
+
+		$this->assertEquals( '/evil.test/x', $this->getRegexAction( '/old/evil.test/x', '/[userlogin]/$1', 'pass' )->get_target() );
+		$this->assertEquals( '/x//0/a', $this->getRegexAction( '/x/old/a', '/[userid]/$1', 'url', 'old/(.*)$' )->get_target() );
+	}
+
+	public function testRegexShortcodeWithSuffixStaysRelative() {
+		wp_set_current_user( 0 );
+
+		foreach ( [ '/[userlogin]/$1.html' => '/evil.test.html', '/[userlogin]/x-$1' => '/x-evil.test' ] as $target => $expected ) {
+			$this->assertEquals( $expected, $this->getRegexAction( '/old/evil.test', $target, 'pass' )->get_target(), $target );
+		}
+	}
+
+	public function testRegexCaptureCannotExtendShortcodeHost() {
+		$codes = function ( $shortcodes ) {
+			$shortcodes[] = 'testdomain';
+			return $shortcodes;
+		};
+		$transform = function ( $value, $code ) {
+			return $code === 'testdomain' ? 'good.example' : $value;
+		};
+		add_filter( 'redirection_shortcodes', $codes );
+		add_filter( 'redirection_url_transform', $transform, 10, 2 );
+
+		$this->assertEquals( 'https://good.example/@evil.test', $this->getRegexAction( '/old@evil.test', 'https://[testdomain]$1', 'pass', '^/old(.*)$' )->get_target() );
+		$this->assertEquals( 'https://good.example/new-page', $this->getRegexAction( '/old-page', 'https://[testdomain]/new$1', 'url', '^/old(.*)$' )->get_target() );
+
+		remove_filter( 'redirection_shortcodes', $codes );
+		remove_filter( 'redirection_url_transform', $transform, 10 );
+	}
+
+	public function testRegexCaptureCannotExtendPort() {
+		$action = $this->getRegexAction( '/old/80@evil.test', 'https://good.example:$1/' );
+
+		$this->assertEquals( 'https://good.example:/80@evil.test/', $action->get_target() );
+	}
+
+	public function testRegexCaptureCannotChangeHostContainingCapture() {
+		$cases = [
+			'/en/old.evil.test/x' => 'https://en.example.test/.evil.test/x',
+			'/en/old@evil.test/x' => 'https://en.example.test/@evil.test/x',
+			'/en/old/x' => 'https://en.example.test/x',
+		];
+
+		foreach ( $cases as $request => $expected ) {
+			$action = $this->getRegexAction( $request, 'https://$1.example.test$2', 'pass', '^/([a-z]+)/old(.*)$' );
+
+			$this->assertEquals( $expected, $action->get_target(), $request );
+		}
+	}
+
+	public function testRegexRequestTextCannotChangeUnusualHost() {
+		$cases = [
+			'https://user name@good.example' => 'https://user%20name@good.example/.evil.test',
+			'https://[lower][/lower][lower a="b"]good.example' => 'https://good.example/.evil.test',
+			'https:[lower]//GOOD.EXAMPLE[/lower]' => 'https://good.example/.evil.test',
+			'[lower]https:[/lower]//good.example' => 'https://good.example/.evil.test',
+			'[lower]HTTPS[/lower]://good.example' => 'https://good.example/.evil.test',
+			'https://[site.host]good.example[/site.host]' => 'https://[site.host]good.example[/site.host]/.evil.test',
+		];
+
+		foreach ( $cases as $target => $expected ) {
+			$action = $this->getRegexAction( '/old.evil.test', $target, 'url', '^/old' );
+
+			$this->assertEquals( $expected, $action->get_target(), $target );
+		}
+	}
+
+	public function testRegexCustomShortcodeHostCannotBeChanged() {
+		$codes = function ( $shortcodes ) {
+			$shortcodes[] = 'testhost';
+			return $shortcodes;
+		};
+		$transform = function ( $value, $code ) {
+			return $code === 'testhost' ? 'https://good.example' : $value;
+		};
+		add_filter( 'redirection_shortcodes', $codes );
+		add_filter( 'redirection_url_transform', $transform, 10, 2 );
+
+		$this->assertEquals( 'https://good.example/.evil.test/x', $this->getRegexAction( '/old/.evil.test/x', '[testhost]$1', 'pass' )->get_target() );
+		$this->assertEquals( 'https://good.example/page', $this->getRegexAction( '/old/PAGE', '[testhost]/[lower]$1[/lower]', 'pass' )->get_target() );
+
+		remove_filter( 'redirection_shortcodes', $codes );
+		remove_filter( 'redirection_url_transform', $transform, 10 );
+	}
+
+	// The source matches the decoded query, but the replacement is given the encoded one and finds nothing to replace
+	public function testRegexWithNoReplacementCannotUseRequestAsTarget() {
+		$requests = [
+			'//evil.test/x/?a=%2Fold3',
+			'http://evil.test/x/?a=%2Fold3',
+			'/%5C%5Cevil.test/x/?a=%2Fold3',
+		];
+
+		foreach ( [ 'url', 'pass' ] as $action_type ) {
+			foreach ( [ 'https://example.test', '//example.test', '/new' ] as $target ) {
+				foreach ( $requests as $request ) {
+					$this->assertFalse( $this->getRegexAction( $request, $target, $action_type, '/old3' ), $action_type . ' ' . $target . ' ' . $request );
+				}
+			}
+		}
 	}
 
 	public function testRegexMatchWithDoubleEncodedSlashStaysRelative() {

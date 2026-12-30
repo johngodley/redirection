@@ -2,6 +2,7 @@
 
 namespace Redirection\ImportExport\Format;
 
+use Redirection\Core\TargetHost;
 use Redirection\ImportExport\FormatHandler;
 use Redirection\ImportExport\FileReader;
 use Redirection\ImportExport\Htaccess;
@@ -90,7 +91,7 @@ class Apache extends FormatHandler {
 				return strlen( $line ) > 0;
 			}
 		);
-		foreach ( $lines as $line ) {
+		foreach ( $this->merge_path_rules( $lines ) as $line ) {
 			$item = $this->get_as_item( $line );
 
 			if ( $item !== false && $redirect->save( $item, $group ) ) {
@@ -99,6 +100,54 @@ class Apache extends FormatHandler {
 		}
 
 		return $this->get_import_result( $group, $redirect );
+	}
+
+	/**
+	 * An export can have a path only rule before a regex rule. Import the two as one redirect, with the original source and
+	 * the path only rule's target, which is as it was written.
+	 *
+	 * The second rule is only dropped if it is the one the export writes: the next rule, ignoring its conditions, with the
+	 * original source, and the same target and flags with a `/` after the host.
+	 *
+	 * @param array<string> $lines Apache config lines.
+	 * @return array<string>
+	 */
+	private function merge_path_rules( array $lines ) {
+		$result = [];
+		$pair = null;
+
+		foreach ( $lines as $line ) {
+			if ( preg_match( '@^\s*RewriteCond\s@i', $line ) === 1 ) {
+				$result[] = $line;
+				continue;
+			}
+
+			$expected = $pair;
+			$pair = null;
+
+			if ( preg_match( '@^\s*RewriteRule\s+(\S+)\s+(.*?)\s*$@i', $line, $matches ) === 1 ) {
+				$source = $matches[1];
+				$target = str_replace( '\%', '%', $matches[2] );
+
+				if ( $expected === [ $source, $target ] ) {
+					continue;
+				}
+
+				if ( preg_match( '@^\(\?=(.+)\)\(\*COMMIT\)@', $source, $wrapped ) === 1 ) {
+					$end = TargetHost::find_end( $target );
+
+					if ( $end !== null ) {
+						$pair = [ $wrapped[1], substr_replace( $target, '/', $end, 0 ) ];
+					}
+
+					$line = sprintf( 'RewriteRule %s %s', $wrapped[1], $matches[2] );
+				}
+			}
+
+			$result[] = $line;
+		}
+
+		return $result;
 	}
 
 	/**
@@ -178,7 +227,8 @@ class Apache extends FormatHandler {
 	 * @return string
 	 */
 	private function decode_url( $url, $preserve_escaped_dots = false ) {
-		$url = rawurldecode( $url );
+		// A `%` in a target is escaped so that Apache doesn't read it as a capture
+		$url = rawurldecode( (string) preg_replace( '/(?<!\\\\)((?:\\\\\\\\)*)\\\\%/', '$1%', $url ) );
 		$url = (string) preg_replace( '@\\\/@', '/', $url );
 
 		if ( ! $preserve_escaped_dots ) {

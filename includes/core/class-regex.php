@@ -56,24 +56,32 @@ class Regex {
 	/**
 	 * Regex replace the current pattern with $replace_pattern, applied to $target
 	 *
-	 * Note: if the pattern is invalid it will return $target
+	 * Note: if the pattern is invalid it will return $target, or an empty string if $keep_before is false
 	 *
 	 * @param string $replace_pattern The regex replace pattern.
 	 * @param string $target Text to match the regex against.
-	 * @param bool $keep_before Keep any text before the first match, as preg_replace does.
+	 * @param bool $keep_before Keep any text before the first match, as preg_replace does. Without this an empty string is
+	 *                          returned if there is no match, as all of the text is before one.
 	 * @param array<string, string> $placeholders Characters in text from the target to replace with a placeholder.
 	 * @return string Replaced text
 	 */
 	public function replace( $replace_pattern, $target, $keep_before = true, array $placeholders = [] ) {
 		$regex = $this->get_regex();
 
-		if ( @preg_match_all( $regex, $target, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE ) === false ) {
+		$count = @preg_match_all( $regex, $target, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
+
+		// Text from the target can't be allowed to become the result. This includes a pattern that fails to run
+		if ( ! $keep_before && ( $count === false || $count === 0 ) ) {
+			return '';
+		}
+
+		if ( $count === false ) {
 			return $target;
 		}
 
 		// This is the same as preg_replace, except that text from the target can use placeholders
 		$result = '';
-		$offset = ! $keep_before && count( $matches ) > 0 ? $matches[0][0][1] : 0;
+		$offset = $keep_before ? 0 : $matches[0][0][1];
 
 		foreach ( $matches as $match ) {
 			$result .= strtr( substr( $target, $offset, $match[0][1] - $offset ), $placeholders );

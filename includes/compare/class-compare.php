@@ -3,6 +3,7 @@
 namespace Redirection\Compare;
 
 use Redirection\Core\Regex;
+use Redirection\Core\TargetHost;
 use Redirection\Url\Transform;
 
 require_once __DIR__ . '/trait-fromnotfrom.php';
@@ -223,30 +224,32 @@ abstract class Compare {
 	 */
 	protected function get_target_regex_url( $source_url, $target_url, $requested_url, \Redirection\Url\SourceFlags $flags ) {
 		$regex = new Regex( $source_url, $flags->is_ignore_case() );
-		$has_origin = $this->has_origin( $target_url );
+		$has_origin = ! $this->is_rooted( $target_url ) && $this->has_origin( $this->without_tags( $target_url ) );
 
 		// Brackets in text from the request are given placeholders that can't be guessed, so that only the target the user
 		// has written can use a shortcode. The target itself is unchanged. A placeholder starts with a letter that isn't hex,
 		// so that it can't follow a `%0` from the request and be removed by WordPress as a `%0a` or `%0d`
 		$this->placeholders = [
-			'[' => 'z' . bin2hex( random_bytes( 16 ) ),
-			']' => 'z' . bin2hex( random_bytes( 16 ) ),
+			'[' => $this->get_placeholder(),
+			']' => $this->get_placeholder(),
 		];
-
-		// Text from the request before the match is dropped from a target with its own scheme or host, so it can't come
-		// before that scheme or host
-		$replaced = $regex->replace( $target_url, $requested_url, ! $has_origin );
-		$masked = $regex->replace( $target_url, $requested_url, ! $has_origin, $this->placeholders );
-
 		$this->target_template = null;
 
 		// A target the user has written with its own scheme or host keeps that host
 		if ( $has_origin ) {
-			$this->regex_target = $this->keep_target_host( $target_url, $replaced );
-			$this->masked_target = $this->keep_target_host( $target_url, $masked );
+			$this->masked_target = $this->replace_keeping_host( $regex, $target_url, $requested_url );
+			$this->regex_target = strtr( $this->masked_target, array_flip( $this->placeholders ) );
 
 			return $this->regex_target;
 		}
+
+		// The source can match the decoded query but not this URL, and then the request itself would be the target
+		if ( ! $regex->is_match( $requested_url ) ) {
+			return '';
+		}
+
+		$masked = $regex->replace( $target_url, $requested_url, true, $this->placeholders );
+		$replaced = strtr( $masked, array_flip( $this->placeholders ) );
 
 		$this->target_template = $target_url;
 
@@ -260,6 +263,44 @@ abstract class Compare {
 		$this->masked_target = $masked;
 
 		return $this->regex_target;
+	}
+
+	/**
+	 * Remove shortcode tags, so that a wrapped URL, such as `[lower]https://example.com[/lower]`, has a host.
+	 *
+	 * A target that starts with a single slash is relative, even when removing a tag would give it two, such as in
+	 * `/[userlogin]/$1`.
+	 *
+	 * @param string $target_url Target URL.
+	 * @return string
+	 */
+	private function without_tags( $target_url ) {
+		$trimmed = (string) preg_replace( '@^(?:' . TargetHost::SHORTCODE_TAG . ')+@i', '', $target_url );
+
+		if ( $this->is_rooted( $trimmed ) ) {
+			return $trimmed;
+		}
+
+		return TargetHost::strip_tags( $target_url );
+	}
+
+	/**
+	 * Does the target start with a single slash, making it a path on this site?
+	 *
+	 * @param string $target_url Target URL.
+	 * @return bool
+	 */
+	private function is_rooted( $target_url ) {
+		return preg_match( '@^[/\\\\](?![/\\\\])@', $target_url ) === 1;
+	}
+
+	/**
+	 * A string that can't be guessed by a request.
+	 *
+	 * @return non-empty-string
+	 */
+	private function get_placeholder() {
+		return 'z' . bin2hex( random_bytes( 16 ) );
 	}
 
 	/**
@@ -283,13 +324,16 @@ abstract class Compare {
 		$transformed = $transformer->transform( $masked, array_flip( $this->placeholders ) );
 
 		// Only recheck a site relative target, and not one that an earlier filter has changed
-		if ( $this->target_template === null || $target_url !== $this->regex_target ) {
+		if ( $this->target_template === null || $target_url !== $this->regex_target || ! $this->has_origin( $transformed ) ) {
 			return $transformed;
 		}
 
-		// The configured target may itself transform into an absolute URL, such as a post ID
-		if ( ! $this->has_origin( $transformed ) || $this->has_origin( $transformer->transform( $this->target_template ) ) ) {
-			return $transformed;
+		// The configured target may itself transform into an absolute URL, such as a post ID or a custom shortcode
+		$template = $transformer->transform( $this->target_template );
+
+		// A target that starts with a single slash stays on this site, whatever a shortcode in it returns
+		if ( ! $this->is_rooted( $this->target_template ) && $this->has_origin( $template ) && ! TargetHost::is_captured_host( $template ) ) {
+			return $this->keep_transformed_host( $template, $transformed );
 		}
 
 		// A captured post ID is transformed into its permalink, which is on this site
@@ -322,24 +366,77 @@ abstract class Compare {
 	 * `https://example.com$1`, or text after the match, such as with a source of `^/old` and a target of
 	 * `https://example.com`. Without this a value of `@other.example` would make `other.example` the host.
 	 *
-	 * A browser finds the host of these schemes even without the `//`, such as in `https:example.com`, and treats a
-	 * backslash as a slash. Any other scheme has a host only after a `//`.
+	 * The end of the host is marked in the target before the replacement, so it is found wherever the replacement puts it.
+	 * Text from the request before the match is dropped, so it can't come before the scheme or host.
 	 *
+	 * @param Regex $regex Source regex.
 	 * @param string $target_url Target URL, before the replacement.
-	 * @param string $replaced Target URL, after the replacement.
-	 * @return string
+	 * @param string $requested_url The URL being requested (decoded).
+	 * @return string Replaced target, with placeholders.
 	 */
-	private function keep_target_host( $target_url, $replaced ) {
-		if ( preg_match( '@^(?:(?:file|ftp|https?|wss?):[/\\\\]*|(?:[a-z][a-z0-9+.-]*:)?[/\\\\]{2,})[^/\\\\?#$]+@i', $target_url, $matches ) !== 1 ) {
-			return $replaced;
+	private function replace_keeping_host( Regex $regex, $target_url, $requested_url ) {
+		$end = TargetHost::find_end( $target_url );
+		$marker = $this->get_placeholder();
+
+		if ( $end !== null ) {
+			$target_url = substr_replace( $target_url, $marker, $end, 0 );
 		}
 
-		// The replacement turns an escaped backslash into a single one
-		$host = (string) preg_replace( '@\\\\([\\\\$])@', '$1', $matches[0] );
-		$path = substr( $replaced, strlen( $host ) );
+		$parts = explode( $marker, $regex->replace( $target_url, $requested_url, false, $this->placeholders ) );
+		$host = array_shift( $parts );
 
-		if ( strpos( $replaced, $host ) !== 0 || $path === '' || in_array( $path[0], [ '/', '?', '#' ], true ) ) {
-			return $replaced;
+		if ( $parts === [] ) {
+			return $host;
+		}
+
+		$path = implode( '', $parts );
+
+		// Closing tags of a wrapped URL aren't part of the path. Any brackets from the request are placeholders
+		return $this->join_host( $host, $path, (string) preg_replace( '@^(?:\[/[^\[\]]*\])+@', '', $path ) );
+	}
+
+	/**
+	 * Keep the host of a target that only has one once it has been transformed, such as with a custom shortcode.
+	 *
+	 * @param string $template Configured target, after transforming.
+	 * @param string $transformed Replaced target, after transforming.
+	 * @return string
+	 */
+	private function keep_transformed_host( $template, $transformed ) {
+		$end = TargetHost::find_end( $template );
+
+		if ( $end === null ) {
+			return $transformed;
+		}
+
+		$host = str_replace( ' ', '%20', substr( $template, 0, $end ) );
+
+		// A capture is part of the host the user has written
+		if ( preg_match( '@[$\\\\]@', $host ) === 1 ) {
+			return $transformed;
+		}
+
+		// A shortcode can give a different host depending on its content, which is then the user's choice
+		if ( strpos( $transformed, $host ) !== 0 ) {
+			return $transformed;
+		}
+
+		$path = substr( $transformed, strlen( $host ) );
+
+		return $this->join_host( $host, $path, $path );
+	}
+
+	/**
+	 * Join a host and the text that follows it.
+	 *
+	 * @param string $host Scheme and host.
+	 * @param string $path Text after the host.
+	 * @param string $visible Text after the host, as it will be seen once any shortcodes are run.
+	 * @return string
+	 */
+	private function join_host( $host, $path, $visible ) {
+		if ( $visible === '' || in_array( $visible[0], [ '/', '?', '#' ], true ) ) {
+			return $host . $path;
 		}
 
 		return $host . '/' . $path;

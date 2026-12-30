@@ -5,6 +5,7 @@ namespace Redirection\ImportExport\Format;
 use Redirection\Compare\Agent;
 use Redirection\Compare\Referrer;
 use Redirection\ImportExport\FormatHandler;
+use Redirection\ImportExport\HostBoundary;
 use Redirection\ImportExport\ImportRedirect;
 
 /**
@@ -134,7 +135,7 @@ class Nginx extends FormatHandler {
 			return $this->get_error_location( $item->get_url(), $item->get_action_code(), $source, $regex );
 		}
 
-		return $this->get_redirect( $item->get_url(), $item->get_action_data(), $this->get_redirect_code( $item ), $source, $regex );
+		return implode( "\n    ", $this->get_redirect( $item->get_url(), $item->get_action_data(), $this->get_redirect_code( $item ), $source, $regex ) );
 	}
 
 	/**
@@ -205,7 +206,7 @@ class Nginx extends FormatHandler {
 	 * @param 'permanent'|'redirect' $code
 	 * @param SourceMatchOptions|null $source
 	 * @param bool $regex
-	 * @return string
+	 * @return array<string>
 	 */
 	private function get_redirect( $line, $target, $code, $source, $regex = false ) {
 		$target_url = new \Red_Url_Encode( $target );
@@ -215,7 +216,18 @@ class Nginx extends FormatHandler {
 			$from = '(?i)' . $from;
 		}
 
-		return 'rewrite ' . $this->quote_pattern( $from ) . ' ' . $target_url->get_as_target() . ' ' . $code . ';';
+		$to = $target_url->get_as_target();
+		$rules = [ [ $from, $to ] ];
+
+		if ( $regex ) {
+			// nginx redirects to the target as it is, so a capture at the start must not give it a scheme or host
+			$rules = preg_match( '@^/?\$[1-9]@', $to ) === 1 ? HostBoundary::get_leading_capture_rules( $from, $to ) : HostBoundary::get_rules( $from, $to );
+		}
+
+		return array_map(
+			fn( array $rule ): string => 'rewrite ' . $this->quote_pattern( $rule[0] ) . ' ' . $rule[1] . ' ' . $code . ';',
+			$rules
+		);
 	}
 
 	/**
@@ -289,7 +301,7 @@ class Nginx extends FormatHandler {
 			return $this->get_error_return( $item->get_action_code() );
 		}
 
-		return $this->get_redirect( $line, $target, $this->get_redirect_code( $item ), $source, $regex );
+		return implode( "\n        ", $this->get_redirect( $line, $target, $this->get_redirect_code( $item ), $source, $regex ) );
 	}
 
 	/**
