@@ -8,6 +8,7 @@ export const CacheLayerSchema = z.object( {
 
 export const CacheEnvironmentSchema = z.object( {
 	detected: z.array( z.object( { id: z.string(), name: z.string() } ) ),
+	disabled: z.array( z.string() ),
 	layers: z.array( CacheLayerSchema ),
 } );
 

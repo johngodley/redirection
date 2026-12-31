@@ -1428,6 +1428,11 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/CacheName'
+            disabled:
+              type: array
+              description: Names of caches that are present, but have purging turned off.
+              items:
+                type: string
             layers:
               type: array
               items:

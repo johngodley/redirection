@@ -14,6 +14,8 @@ describe( 'getCacheNotice', () => {
 	it( 'says when the cache is being flushed', () => {
 		const caches = [ { id: 'a', name: 'A' } ];
 
-		expect( getCacheNotice( 'Redirect saved', { ...report, caches } ) ).toBe( 'Redirect saved & cache flushed' );
+		expect( getCacheNotice( 'Redirect saved', { ...report, caches } ) ).toBe(
+			'Redirect saved & cache flush scheduled'
+		);
 	} );
 } );

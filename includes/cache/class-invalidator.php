@@ -200,8 +200,13 @@ class Invalidator {
 		}
 
 		try {
+			$scheduled = wp_schedule_single_event( time(), self::HOOK, [ $urls ], true );
+
 			// An identical pending event is refused, and will do the same work
-			wp_schedule_single_event( time(), self::HOOK, [ $urls ] );
+			if ( $scheduled !== true && ! ( $scheduled instanceof \WP_Error && $scheduled->get_error_code() === 'duplicate_event' ) ) {
+				return null;
+			}
+
 			$this->start_cron();
 		} catch ( \Throwable $e ) {
 			return null;

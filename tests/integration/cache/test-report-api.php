@@ -75,6 +75,6 @@ class CacheReportApiTest extends Redirection_Api_Test {
 	public function testSettingsDescribeTheEnvironment() {
 		$caches = $this->callApi( 'setting' )->data['caches'];
 
-		$this->assertSame( [ 'detected', 'layers' ], array_keys( $caches ) );
+		$this->assertSame( [ 'detected', 'disabled', 'layers' ], array_keys( $caches ) );
 	}
 }

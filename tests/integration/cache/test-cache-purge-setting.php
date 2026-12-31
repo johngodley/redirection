@@ -14,6 +14,7 @@ class CachePurgeSettingTest extends WP_UnitTestCase {
 	}
 
 	public function testCanBeTurnedOff() {
+		red_set_options( [ 'cache_purge' => true ] );
 		red_set_options( [ 'cache_purge' => false ] );
 
 		$options = red_get_options();
@@ -31,6 +32,7 @@ class CachePurgeSettingTest extends WP_UnitTestCase {
 	}
 
 	public function testNonBooleanIsCoercedToBoolean() {
+		red_set_options( [ 'cache_purge' => true ] );
 		red_set_options( [ 'cache_purge' => '0' ] );
 
 		$options = red_get_options();

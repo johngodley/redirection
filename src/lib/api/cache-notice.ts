@@ -13,5 +13,5 @@ export function getCacheNotice( message: string, report?: CacheReport | null ): 
 	}
 
 	// translators: %s: what was done, such as 'Redirect saved'
-	return sprintf( __( '%s & cache flushed', 'redirection' ), message );
+	return sprintf( __( '%s & cache flush scheduled', 'redirection' ), message );
 }
