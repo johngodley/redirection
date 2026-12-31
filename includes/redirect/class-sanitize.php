@@ -15,6 +15,9 @@ use WP_Error;
  * @phpstan-import-type RedirectCreateDetails from Redirect
  */
 class Sanitize {
+	const REDIRECT_CODES = [ 301, 302, 303, 304, 307, 308 ];
+	const ERROR_CODES = [ 400, 401, 403, 404, 410, 418, 451, 500, 501, 502, 503, 504 ];
+
 	/**
 	 * Trim strings recursively in an array
 	 *
@@ -331,7 +334,7 @@ class Sanitize {
 	 * @return bool
 	 */
 	public function is_valid_redirect_code( $code ) {
-		return in_array( $code, [ 301, 302, 303, 304, 307, 308 ], true );
+		return in_array( $code, self::REDIRECT_CODES, true );
 	}
 
 	/**
@@ -339,7 +342,7 @@ class Sanitize {
 	 * @return bool
 	 */
 	public function is_valid_error_code( $code ) {
-		return in_array( $code, [ 400, 401, 403, 404, 410, 418, 451, 500, 501, 502, 503, 504 ], true );
+		return in_array( $code, self::ERROR_CODES, true );
 	}
 
 	/**

@@ -11,6 +11,7 @@ use Redirection\Request\Request;
 use Redirection\Url\Url;
 use Redirection\Url\Matcher;
 use Redirection\Url\Query;
+use Redirection\Url\Request as UrlRequest;
 use Redirection\Url\SourceFlags;
 use Redirection\Compare\Compare;
 use Redirection\Settings\Settings;
@@ -464,6 +465,46 @@ class Redirect {
 		}
 
 		return $items;
+	}
+
+	/**
+	 * Get all redirects with a source that matches a URL, in the order they are checked
+	 *
+	 * @param string $url Full URL or path.
+	 * @return Redirect[]
+	 */
+	public static function get_matching( $url ) {
+		$url = new UrlRequest( apply_filters( 'redirection_request_url', self::get_relative_url( $url ) ) );
+		$items = [];
+
+		// The same URLs are ignored on the front end
+		if ( $url->is_valid() && ! $url->is_protected_url() ) {
+			// The cache may only contain the redirect that was last performed, and we want everything
+			foreach ( self::get_for_url( $url->get_decoded_url(), false ) as $redirect ) {
+				if ( $redirect->is_url_match( $url->get_decoded_url() ) ) {
+					$items[] = $redirect;
+				}
+			}
+		}
+
+		return $items;
+	}
+
+	/**
+	 * Convert a URL to the path and query that would be seen in a front end request
+	 *
+	 * @param string $url Full URL, or path.
+	 * @return string
+	 */
+	private static function get_relative_url( $url ) {
+		// Trim first, as sanitizing removes everything after a newline
+		$url = Request::sanitize_url( trim( $url ) );
+
+		// Remove the domain, and then any fragment, which a browser never sends
+		$url = (string) preg_replace( '@^https?://[^/?#]*@i', '', $url );
+		$url = (string) preg_replace( '@#.*$@s', '', $url );
+
+		return substr( $url, 0, 1 ) === '/' ? $url : '/' . $url;
 	}
 
 	/**

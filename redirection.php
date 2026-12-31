@@ -254,4 +254,7 @@ if ( ! red_is_refactor_enabled() && red_is_wpcli() ) {
 }
 
 add_action( 'rest_api_init', 'red_start_rest' );
+// These only run on WordPress 6.9+, and only when something uses abilities
+add_action( 'wp_abilities_api_categories_init', [ Redirection\Ability\Registry::class, 'register_category' ] );
+add_action( 'wp_abilities_api_init', [ Redirection\Ability\Registry::class, 'register' ] );
 add_action( 'init', 'redirection_locale' );
