@@ -12,7 +12,7 @@ use Redirection\Log\Redirect as RedirectLog;
 class Log extends Ability {
 	// IP addresses and request headers are never returned, so only listed fields are included
 	const ERROR_FIELDS = [ 'id', 'created', 'created_time', 'url', 'agent', 'referrer', 'domain', 'http_code', 'request_method' ];
-	const REDIRECT_FIELDS = [ 'sent_to', 'redirection_id', 'redirect_by' ];
+	const REDIRECT_FIELDS = [ 'sent_to', 'redirection_id', 'redirect_by', 'redirect_by_slug' ];
 
 	public function register(): void {
 		$string = [ 'type' => 'string' ];
@@ -29,7 +29,10 @@ class Log extends Ability {
 			$filters,
 			[
 				'target' => $string,
-				'redirect_by' => $string,
+				'redirect_by' => [
+					'type' => 'string',
+					'description' => 'Exact match on redirect_by_slug',
+				],
 				'http' => [ 'type' => 'integer' ],
 			]
 		);

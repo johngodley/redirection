@@ -228,6 +228,41 @@ class AbilitiesTest extends Redirection_Api_Test {
 		$this->assertSame( '/notfrom', $result['item']['action_data']['url_notfrom'] );
 	}
 
+	public function testChangingMatchTypeDoesNotKeepActionData() {
+		$item = $this->create(
+			[
+				'url' => '/switch',
+				'match_type' => 'header',
+				'action_data' => [
+					'name' => 'X-Test',
+					'url_from' => '/from',
+				],
+			]
+		);
+		$input = [
+			'id' => $item['id'],
+			'match_type' => 'cookie',
+		];
+
+		$this->assertSame( 'redirection_missing_condition', $this->run_ability( 'update-redirect', $input )->get_error_code() );
+
+		$result = $this->run_ability(
+			'update-redirect',
+			array_merge(
+				$input,
+				[
+					'action_data' => [
+						'name' => 'session',
+						'url_notfrom' => '/notfrom',
+					],
+				]
+			)
+		);
+
+		$this->assertNotWPError( $result );
+		$this->assertSame( '', $result['item']['action_data']['url_from'] );
+	}
+
 	public function testRejectedDetails() {
 		$target = [ 'url' => '/new' ];
 		$cases = [

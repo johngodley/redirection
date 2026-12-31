@@ -17,6 +17,7 @@ use WP_Error;
 class Sanitize {
 	const REDIRECT_CODES = [ 301, 302, 303, 304, 307, 308 ];
 	const ERROR_CODES = [ 400, 401, 403, 404, 410, 418, 451, 500, 501, 502, 503, 504 ];
+
 	/**
 	 * Trim strings recursively in an array
 	 *

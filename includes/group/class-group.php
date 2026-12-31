@@ -243,7 +243,8 @@ class Group {
 
 			$wpdb->insert( $wpdb->prefix . 'redirection_groups', $data );
 
-			return self::get( $wpdb->insert_id );
+			// Don't use the cache, which can hold an earlier group with the same ID
+			return self::get( $wpdb->insert_id, true );
 		}
 
 		return false;

@@ -141,7 +141,7 @@ class Redirect extends Ability {
 			fn( array $input ) => $this->update( $input ),
 			[
 				'label' => __( 'Update redirect', 'redirection' ),
-				'description' => __( 'Update a redirect. Fields that are not given keep their value. Use redirection/set-redirect-status to enable or disable.', 'redirection' ),
+				'description' => __( 'Update a redirect. Fields that are not given keep their value, except that changing match_type needs a complete action_data. Use redirection/set-redirect-status to enable or disable.', 'redirection' ),
 				'input_schema' => [
 					'type' => 'object',
 					'additionalProperties' => false,
@@ -489,6 +489,11 @@ class Redirect extends Ability {
 		);
 
 		unset( $input['id'] );
+
+		// Action data is specific to the match type, so don't carry it over to a different type
+		if ( isset( $input['match_type'] ) && $input['match_type'] !== strtolower( $current['match_type'] ) ) {
+			unset( $current['action_data'] );
+		}
 
 		$details = $this->get_details( $input, $current );
 		if ( is_wp_error( $details ) ) {
