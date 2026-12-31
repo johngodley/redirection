@@ -65,7 +65,59 @@ class HtaccessRuleBuilderTest extends TestCase {
 	public function testQueryConditionIsEscapedAndEncoded() {
 		$lines = $this->build( [ 'url' => '/a?q=hello world&x=(&y=é"<>&z=50%' ] );
 
-		$this->assertSame( 'RewriteCond %{QUERY_STRING} ^q=hello(?:%20|\+)world&x=\(&y=%C3%A9%22%3C%3E&z=50%25$', $lines[0] );
+		$this->assertSame( 'RewriteCond %{QUERY_STRING} ^q=hello(?:%20|\+)world&x=(?:\(|%28)&y=%[Cc]3%[Aa]9%22%3[Cc]%3[Ee]&z=50%25$', $lines[0] );
+	}
+
+	public function testQueryConditionMatchesHowAClientMaySendIt() {
+		$cases = [
+			'u=http://x/' => [ 'u=http://x/', 'u=http%3A%2F%2Fx%2F', 'u=http%3a%2f%2fx%2f' ],
+			'x[]=1' => [ 'x[]=1', 'x%5B%5D=1' ],
+			"q=it's" => [ "q=it's", 'q=it%27s' ],
+			'q=a+b' => [ 'q=a+b', 'q=a%20b', 'q=a%2Bb' ],
+			'q=#tag' => [ 'q=%23tag' ],
+			'q=é' => [ 'q=%c3%a9' ],
+		];
+
+		foreach ( $cases as $source => $requests ) {
+			$lines = $this->build( [ 'url' => '/a?' . $source ] );
+			$pattern = substr( $lines[0], strlen( 'RewriteCond %{QUERY_STRING} ' ) );
+
+			foreach ( $requests as $request ) {
+				$this->assertSame( 1, preg_match( "\x01" . $pattern . "\x01", $request ), $source . ' should match ' . $request );
+			}
+
+			$this->assertSame( 0, preg_match( "\x01" . $pattern . "\x01", 'q=' ), $source );
+		}
+	}
+
+	public function testQuoteExposedByRemovedCharactersIsEscaped() {
+		foreach ( [ '>"bot', '<?"bot', '<>?"bot' ] as $agent ) {
+			$lines = $this->build(
+				[
+					'match_type' => 'agent',
+					'url' => '/a',
+				],
+				[
+					'agent' => $agent,
+					'regex' => true,
+					'url_from' => '/target',
+					'url_notfrom' => '',
+				]
+			);
+
+			$this->assertSame( 'RewriteCond %{HTTP_USER_AGENT} \"bot [NC]', $lines[0], $agent );
+		}
+	}
+
+	public function testRegexEndingInABackslashDoesNotEscapeTheSpaceAfterIt() {
+		$lines = $this->build(
+			[
+				'url' => '^/foo\\\\',
+				'regex' => true,
+			]
+		);
+
+		$this->assertSame( 'RewriteRule ^foo\x5C /target [R=301,L]', $lines[0] );
 	}
 
 	public function testServerHostSpaceDoesNotSplitThePattern() {

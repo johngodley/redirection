@@ -151,7 +151,14 @@ class ImportRedirect {
 			return true;
 		}
 
-		$redirect = array_merge( $existing->to_json(), $redirect );
+		$current = $existing->to_json();
+
+		// Action data is specific to the match type, so don't carry it over to a different type
+		if ( isset( $redirect['match_type'], $current['match_type'] ) && strtolower( $redirect['match_type'] ) !== strtolower( $current['match_type'] ) ) {
+			unset( $current['action_data'] );
+		}
+
+		$redirect = array_merge( $current, $redirect );
 		$redirect['group_id'] = $existing->get_group_id();
 
 		if ( $this->is_dry_run ) {

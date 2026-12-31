@@ -136,24 +136,71 @@ class HtaccessRuleBuilder {
 	}
 
 	/**
-	 * Turn a query string into a pattern. Apache matches it as sent by the browser, which is still encoded.
+	 * Turn a query string into a pattern. Apache matches it as sent by the browser, which is still encoded, and clients
+	 * differ in which characters they encode.
 	 *
 	 * @param string $query Decoded query string.
 	 * @return string
 	 */
 	private function encode_query( $query ) {
-		// Encode what a browser would, plus any `%` that doesn't start an encoding
-		$query = (string) preg_replace_callback(
-			'/%(?![0-9A-Fa-f]{2})|[^\x21\x23-\x3B\x3D\x3F-\x7E]+/',
-			static function ( $matches ) {
-				return rawurlencode( $matches[0] );
+		// Each token is an existing encoding or a single byte
+		return (string) preg_replace_callback(
+			'/%[0-9A-Fa-f]{2}|./s',
+			function ( $matches ) {
+				return $this->encode_query_token( $matches[0] );
 			},
 			$query
 		);
-		$query = (string) preg_replace( '/[.\\\\+*?\[\]^$(){}|]/', '\\\\$0', $query );
+	}
 
-		// A space can be sent as either
-		return str_replace( '%20', '(?:%20|\\+)', $query );
+	/**
+	 * @param string $token An existing encoding, such as `%20`, or a single byte.
+	 * @return string
+	 */
+	private function encode_query_token( $token ) {
+		$is_encoded = strlen( $token ) === 3;
+		$char = $is_encoded ? chr( (int) hexdec( substr( $token, 1 ) ) ) : $token;
+
+		// Match either case of the hex digits
+		$encoded = (string) preg_replace_callback(
+			'/[A-F]/',
+			static function ( $matches ) {
+				return '[' . $matches[0] . strtolower( $matches[0] ) . ']';
+			},
+			sprintf( '%%%02X', ord( $char ) )
+		);
+
+		if ( $char === ' ' ) {
+			return '(?:%20|\\+)';
+		}
+
+		// A `+` in the source may mean a space, unless it was encoded
+		if ( $char === '+' ) {
+			return $is_encoded ? '(?:\\+|' . $encoded . ')' : '(?:\\+|%20|' . $encoded . ')';
+		}
+
+		// These separate parameters, unless encoded
+		if ( $char === '&' || $char === '=' ) {
+			return $is_encoded ? $encoded : $char;
+		}
+
+		if ( preg_match( '/^[A-Za-z0-9_~-]$/', $char ) === 1 ) {
+			return $char;
+		}
+
+		// Always encoded by a browser
+		if ( preg_match( '/^[^\x21-\x7E]|["#<>]$/', $char ) === 1 ) {
+			return $encoded;
+		}
+
+		$literal = (string) preg_replace( '/[.\\\\+*?\[\]^$(){}|]/', '\\\\$0', $char );
+
+		if ( $char === '.' ) {
+			return $literal;
+		}
+
+		// A `%` on its own is always encoded
+		return $char === '%' ? $encoded : '(?:' . $literal . '|' . $encoded . ')';
 	}
 
 	/**
@@ -218,14 +265,10 @@ class HtaccessRuleBuilder {
 
 		$conditions = [];
 
+		// Not parsed as a URL, as a `#` here was decoded from the query and isn't a fragment
 		if ( strpos( $url, '?' ) !== false ) {
-			$url_parts = wp_parse_url( $url );
-
-			if ( isset( $url_parts['path'] ) ) {
-				$url = $url_parts['path'];
-				$query = isset( $url_parts['query'] ) ? $url_parts['query'] : '';
-				$conditions[] = sprintf( 'RewriteCond %%{QUERY_STRING} ^%s$', $this->encode_query( $query ) );
-			}
+			list( $url, $query ) = explode( '?', $url, 2 );
+			$conditions[] = sprintf( 'RewriteCond %%{QUERY_STRING} ^%s$', $this->encode_query( $query ) );
 		}
 
 		return [ $this->encoder->encode_from( $url, $item->source_flags !== null && $item->source_flags->is_ignore_trailing() ), $conditions ];

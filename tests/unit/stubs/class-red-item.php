@@ -41,6 +41,10 @@ if ( ! class_exists( 'Red_Item' ) ) {
 			return $this->data;
 		}
 
+		public function get_id() {
+			return $this->id;
+		}
+
 		public function get_group_id() {
 			return isset( $this->data['group_id'] ) ? intval( $this->data['group_id'], 10 ) : 0;
 		}

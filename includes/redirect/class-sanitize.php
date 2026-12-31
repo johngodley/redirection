@@ -128,7 +128,7 @@ class Sanitize {
 			$details = array_merge( $details, $this->set_server( $url, $details ) );
 		}
 
-		$data['match_type'] = isset( $details['match_type'] ) ? sanitize_text_field( $details['match_type'] ) : 'url';
+		$data['match_type'] = isset( $details['match_type'] ) ? strtolower( sanitize_text_field( $details['match_type'] ) ) : 'url';
 		$data['url'] = $this->get_url( $url, $data['regex'] === 1 ? true : false );
 
 		if ( isset( $details['hits'] ) ) {

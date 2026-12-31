@@ -1,5 +1,13 @@
 <?php
 
+class RedirectTestGadget {
+	public static $woken = 0;
+
+	public function __wakeup() {
+		self::$woken++;
+	}
+}
+
 // get_filtered is handled by api/test-redirect.php
 class RedirectTest extends WP_UnitTestCase {
 	/**
@@ -1147,23 +1155,37 @@ class RedirectTest extends WP_UnitTestCase {
 		$this->assertSame( '', $row->action_data );
 	}
 
-	public function testStoredMatchDataNeverCreatesObjects() {
-		$gadget = new class() {
-			public static $woken = 0;
+	public function testMatchTypeCaseDoesNotClearActionData() {
+		$item = $this->createRedirect( [ 'action_data' => [ 'url' => '/target' ] ] );
 
-			public function __wakeup() {
-				self::$woken++;
-			}
+		$this->assertTrue( $item->update( $this->getRedirectData( [ 'match_type' => 'URL' ] ) ) );
+		$this->assertEquals( [ 'url' => '/target' ], Red_Item::get_by_id( $item->get_id() )->to_json()['action_data'] );
+	}
+
+	public function testMatchTypeChangedByFilterClearsActionData() {
+		$item = $this->createRedirect( [ 'action_data' => [ 'url' => '/target' ] ] );
+		$filter = static function ( $data ) {
+			$data['match_type'] = 'referrer';
+			return $data;
 		};
-		$class = get_class( $gadget );
-		$object = 'O:' . strlen( $class ) . ':"' . $class . '":0:{}';
+
+		add_filter( 'redirection_update_redirect', $filter );
+		$item->update( $this->getRedirectData() );
+		remove_filter( 'redirection_update_redirect', $filter );
+
+		$this->assertSame( '', Red_Item::get_by_id( $item->get_id() )->get_action_data() );
+	}
+
+	public function testStoredMatchDataNeverCreatesObjects() {
+		RedirectTestGadget::$woken = 0;
+		$object = 'O:18:"RedirectTestGadget":0:{}';
 
 		foreach ( [ 'referrer', 'page', 'login' ] as $type ) {
 			\Redirection\Compare\Compare::create( $type, $object );
 			\Redirection\Compare\Compare::create( $type, 'a:1:{s:3:"url";' . $object . '}' );
 		}
 
-		$this->assertSame( 0, $class::$woken );
+		$this->assertSame( 0, RedirectTestGadget::$woken );
 	}
 
 	public function testMatchDataSaved() {
