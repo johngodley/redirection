@@ -62,6 +62,34 @@ class ImportRedirectTest extends TestCase {
 		};
 	}
 
+	public function testUpdateDoesNotCarryActionDataToAnotherMatchType() {
+		$item = Red_Item::add_existing(
+			55,
+			[
+				'url' => '/existing',
+				'regex' => false,
+				'match_type' => 'referrer',
+				'action_data' => [ 'url_from' => '/from' ],
+			]
+		);
+		$import = new ImportRedirect( [ 'duplicate_mode' => 'update' ] );
+
+		$import->save(
+			[
+				'url' => '/existing',
+				'regex' => false,
+				'match_type' => 'url',
+			],
+			new ImportGroup( 1 ),
+			0,
+			null,
+			55
+		);
+
+		$this->assertSame( 'url', $item->to_json()['match_type'] );
+		$this->assertArrayNotHasKey( 'action_data', $item->to_json() );
+	}
+
 	public function testGetExistingRedirectReturnsExistingItemById() {
 		$matcher = new RedirectDuplicateMatcher();
 		$item = Red_Item::add_existing(

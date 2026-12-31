@@ -74,6 +74,26 @@ and a line at the end';
 		$this->assertEquals( 'and a line at the end', trim( $lines[ count( $lines ) - 1 ] ) );
 	}
 
+	public function testReplaceExistingKeepsBackreferences() {
+		$htaccess = new Htaccess();
+		$item = new Red_Item(
+			(object) [
+				'match_type' => 'url',
+				'id' => 1,
+				'regex' => true,
+				'url' => '^/a\\0b$1',
+				'action_type' => 'url',
+				'action_data' => '/target',
+				'action_code' => 301,
+			]
+		);
+		$htaccess->add( $item );
+		$file = $htaccess->get( $this->getExisting() );
+
+		$this->assertStringContainsString( 'a\\0b$1', $file );
+		$this->assertSame( 1, substr_count( $file, '# Created by Redirection' ) );
+	}
+
 	public function testAddToStart() {
 		$htaccess = new Htaccess();
 		$item = new Red_Item(

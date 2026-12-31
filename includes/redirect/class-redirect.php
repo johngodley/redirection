@@ -692,6 +692,11 @@ class Redirect {
 
 		// Save this
 		$data = apply_filters( 'redirection_update_redirect', $data );
+
+		// Stored action data is specific to the match type, so don't carry it over to a different type
+		if ( ! isset( $data['action_data'] ) && isset( $data['match_type'] ) && strtolower( $data['match_type'] ) !== strtolower( $this->get_match_type() ) ) {
+			$data['action_data'] = '';
+		}
 		if ( isset( $data['match_data'] ) && is_array( $data['match_data'] ) && count( $data['match_data'] ) > 0 ) {
 			$data['match_data'] = wp_json_encode( $data['match_data'], JSON_UNESCAPED_SLASHES );
 		}

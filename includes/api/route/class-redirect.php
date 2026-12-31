@@ -251,7 +251,8 @@ class Redirect extends Filtered {
 	 */
 	public function route_bulk( WP_REST_Request $request ) {
 		$params = $request->get_params();
-		$action = sanitize_text_field( $request['bulk'] );
+		// Must be the same value as checked by the permission callback
+		$action = $request['bulk'];
 
 		if ( isset( $params['items'] ) && is_array( $params['items'] ) && count( $params['items'] ) > 0 ) {
 			$items = $params['items'];
