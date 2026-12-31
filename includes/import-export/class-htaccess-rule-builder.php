@@ -159,7 +159,7 @@ class HtaccessRuleBuilder {
 	 */
 	private function encode_query_token( $token ) {
 		$is_encoded = strlen( $token ) === 3;
-		$char = $is_encoded ? chr( (int) hexdec( substr( $token, 1 ) ) ) : $token;
+		$char = $is_encoded ? rawurldecode( $token ) : $token;
 
 		// Match either case of the hex digits
 		$encoded = (string) preg_replace_callback(
