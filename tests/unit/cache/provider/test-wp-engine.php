@@ -21,6 +21,6 @@ class CacheProviderWpEngineTest extends TestCase {
 
 		$this->assertTrue( $provider->is_active() );
 		$provider->purge_urls( [ 'https://example.com/a' ] );
-		$this->assertSame( 1, WpeCommon::$purges );
+		$this->assertSame( [ [ 'varnish', null, true ], [ 'cdn' ] ], WpeCommon::$calls );
 	}
 }

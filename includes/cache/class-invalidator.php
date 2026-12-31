@@ -233,17 +233,22 @@ class Invalidator {
 	public static function run( array $urls = [] ): void {
 		$full = count( $urls ) === 0;
 
-		foreach ( Registry::get_active() as $provider ) {
-			try {
-				if ( $full ) {
-					$provider->purge_all();
-				} else {
-					$provider->purge_urls( $urls );
+		// The provider list is filtered by third parties, and failing to build it must not stop the generic flush
+		try {
+			foreach ( Registry::get_active() as $provider ) {
+				try {
+					if ( $full ) {
+						$provider->purge_all();
+					} else {
+						$provider->purge_urls( $urls );
+					}
+				} catch ( \Throwable $e ) {
+					// One cache failing must not stop the others
+					unset( $e );
 				}
-			} catch ( \Throwable $e ) {
-				// One cache failing must not stop the others
-				unset( $e );
 			}
+		} catch ( \Throwable $e ) {
+			unset( $e );
 		}
 
 		try {

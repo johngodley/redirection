@@ -8,6 +8,7 @@ require_once __DIR__ . '/class-fake-provider.php';
 
 use Redirection\Cache\Invalidator;
 use Redirection\Cache\Registry;
+use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 
 class CacheInvalidatorTest extends TestCase {
@@ -229,6 +230,23 @@ class CacheInvalidatorTest extends TestCase {
 		$this->flush();
 
 		$this->assertNotNull( $working->purged_urls );
+	}
+
+	public function testThrowingProviderFilterStillSendsGenericSignal() {
+		Registry::set_providers( null );
+		Filters\expectApplied( 'redirection_cache_providers' )->andThrow( new \RuntimeException( 'broken' ) );
+		$written = [];
+		Functions\when( 'update_option' )->alias(
+			function ( $name ) use ( &$written ) {
+				$written[] = $name;
+
+				return true;
+			}
+		);
+
+		Invalidator::run( [ 'https://example.com/a' ] );
+
+		$this->assertSame( [ 'redirection_flush' ], $written );
 	}
 
 	public function testDispatchStartsCron() {

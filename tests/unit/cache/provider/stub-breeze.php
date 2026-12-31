@@ -13,6 +13,11 @@ class Breeze_PurgeCache {
 class Breeze_CloudFlare_Helper {
 	public static $resets = [];
 	public static $purges = [];
+	public static $enabled = false;
+
+	public static function is_cloudflare_enabled() {
+		return self::$enabled;
+	}
 
 	public static function reset_all_cache( array $home_url = [] ) {
 		self::$resets[] = $home_url;

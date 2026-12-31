@@ -44,6 +44,22 @@ class Edge {
 	}
 
 	/**
+	 * Get the providers that clear Cloudflare.
+	 *
+	 * @return string[]
+	 */
+	private static function get_cloudflare_providers(): array {
+		$providers = [ 'kinsta', 'wp-engine' ];
+
+		// Breeze only does with Cloudways' own Cloudflare add-on
+		if ( class_exists( '\Breeze_CloudFlare_Helper' ) && is_callable( [ '\Breeze_CloudFlare_Helper', 'is_cloudflare_enabled' ] ) && \Breeze_CloudFlare_Helper::is_cloudflare_enabled() ) {
+			$providers[] = 'breeze';
+		}
+
+		return $providers;
+	}
+
+	/**
 	 * @return array<string, array{name: string, headers: string[], plugin?: string, covered_by: string[], advice: string}>
 	 */
 	private static function get_layers(): array {
@@ -54,7 +70,7 @@ class Edge {
 				'name' => 'Cloudflare',
 				'headers' => [ 'HTTP_CF_RAY' ],
 				'plugin' => '\Cloudflare\APO\WordPress\Hooks',
-				'covered_by' => [ 'kinsta' ],
+				'covered_by' => self::get_cloudflare_providers(),
 				'advice' => __( 'Redirection does not clear Cloudflare, as that would empty your whole zone. Cloudflare does not cache pages by default. If you use "Cache Everything" or APO, purge the affected pages in the Cloudflare dashboard under Caching, Custom Purge.', 'redirection' ),
 			],
 			'varnish' => [

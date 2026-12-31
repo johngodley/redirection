@@ -25,6 +25,12 @@ class WpEngine extends Provider {
 			return;
 		}
 
-		\WpeCommon::purge_varnish_cache();
+		// Forced, as WP Engine otherwise ignores anything after the third purge in a request, and cron runs many events in one
+		\WpeCommon::purge_varnish_cache( null, true );
+
+		// The network cache, which can hold pages. Cleared after Varnish so it doesn't refill with an old page
+		if ( is_callable( [ '\WpeCommon', 'clear_cdn_cache' ] ) ) {
+			\WpeCommon::clear_cdn_cache();
+		}
 	}
 }

@@ -41,6 +41,11 @@ class SiteHealth {
 			$text[] = __( 'Clearing third-party caches is turned off in Redirection’s options.', 'redirection' );
 		}
 
+		foreach ( Report::get_disabled() as $name ) {
+			/* translators: %s: cache name */
+			$text[] = sprintf( __( 'Cache purging is turned off for %s, so Redirection will not clear it.', 'redirection' ), $name );
+		}
+
 		// Shown for information. The site owner can't make these go away, so they aren't a problem to fix
 		foreach ( $environment['layers'] as $layer ) {
 			$text[] = $layer['name'] . ': ' . $layer['advice'];
@@ -78,6 +83,7 @@ class SiteHealth {
 		$fields = [
 			'cache_purge' => [ 'Clear third-party caches', $settings['cache_purge'] ? 'On' : 'Off' ],
 			'detected' => [ 'Detected caches', implode( ', ', array_column( $environment['detected'], 'name' ) ) ],
+			'disabled' => [ 'Caches with purging off', implode( ', ', Report::get_disabled() ) ],
 			'layers' => [ 'Uncleared layers', implode( ', ', array_column( $environment['layers'], 'name' ) ) ],
 			'redirect_cache' => [ 'HTTP cache header (hours)', (string) $settings['redirect_cache'] ],
 			'object_cache' => [ 'Redirect object cache', ( $settings['cache_key'] > 0 ? 'On' : 'Off' ) . ( wp_using_ext_object_cache() ? ', persistent' : ', not persistent' ) ],

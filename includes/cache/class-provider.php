@@ -22,6 +22,13 @@ abstract class Provider {
 	abstract public function is_active(): bool;
 
 	/**
+	 * Check whether the cache is present, but has been told not to purge.
+	 */
+	public function is_purge_disabled(): bool {
+		return false;
+	}
+
+	/**
 	 * Purge all cached content.
 	 */
 	abstract public function purge_all(): void;

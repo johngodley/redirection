@@ -17,11 +17,11 @@ class Kinsta extends Provider {
 	}
 
 	public function is_active(): bool {
-		if ( $this->get_purge() === null ) {
-			return false;
-		}
+		return $this->get_purge() !== null && ! $this->is_purge_disabled();
+	}
 
-		return ! function_exists( 'Kinsta\KMP\is_autopurge_enabled' ) || \Kinsta\KMP\is_autopurge_enabled();
+	public function is_purge_disabled(): bool {
+		return $this->get_purge() !== null && function_exists( 'Kinsta\KMP\is_autopurge_enabled' ) && ! \Kinsta\KMP\is_autopurge_enabled();
 	}
 
 	public function purge_all(): void {

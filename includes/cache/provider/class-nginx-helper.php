@@ -17,9 +17,15 @@ class NginxHelper extends Provider {
 	}
 
 	public function is_active(): bool {
+		global $nginx_purger;
+
+		return is_object( $nginx_purger ) && ! $this->is_purge_disabled();
+	}
+
+	public function is_purge_disabled(): bool {
 		global $nginx_helper_admin, $nginx_purger;
 
-		return is_object( $nginx_purger ) && ! empty( $nginx_helper_admin->options['enable_purge'] );
+		return is_object( $nginx_purger ) && empty( $nginx_helper_admin->options['enable_purge'] );
 	}
 
 	public function purge_all(): void {
@@ -27,7 +33,7 @@ class NginxHelper extends Provider {
 	}
 
 	public function purge_urls( array $urls ): void {
-		global $nginx_purger;
+		global $nginx_helper_admin, $nginx_purger;
 
 		if ( ! is_object( $nginx_purger ) || ! method_exists( $nginx_purger, 'purge_url' ) ) {
 			$this->purge_all();
@@ -35,9 +41,11 @@ class NginxHelper extends Provider {
 			return;
 		}
 
-		// Some of its purge methods drop the query string
+		// Its Redis and file deletion methods drop the query string
+		$drops_query = ( $nginx_helper_admin->options['cache_method'] ?? '' ) === 'enable_redis' || ( $nginx_helper_admin->options['purge_method'] ?? '' ) === 'unlink_files';
+
 		foreach ( $urls as $url ) {
-			if ( strpos( $url, '?' ) !== false ) {
+			if ( $drops_query && strpos( $url, '?' ) !== false ) {
 				$this->purge_all();
 
 				return;

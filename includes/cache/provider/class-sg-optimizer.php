@@ -27,7 +27,8 @@ class SgOptimizer extends Provider {
 			return;
 		}
 
-		sg_cachepress_purge_cache();
+		// Without a URL it purges the main site's, which on a subdirectory multisite is every site
+		sg_cachepress_purge_cache( home_url( '/' ) );
 	}
 
 	public function purge_urls( array $urls ): void {

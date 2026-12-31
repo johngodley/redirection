@@ -22,7 +22,7 @@ class CacheProviderSgOptimizerTest extends TestCase {
 
 	public function testPurgesAll() {
 		$this->enable( [ 'siteground_optimizer_enable_cache' ] );
-		Functions\expect( 'sg_cachepress_purge_cache' )->once()->withNoArgs();
+		Functions\expect( 'sg_cachepress_purge_cache' )->once()->with( 'https://example.com/' );
 
 		$provider = new SgOptimizer();
 
@@ -47,14 +47,14 @@ class CacheProviderSgOptimizerTest extends TestCase {
 
 	public function testFileCacheIsPurgedCompletely() {
 		$this->enable( [ 'siteground_optimizer_file_caching' ] );
-		Functions\expect( 'sg_cachepress_purge_cache' )->once()->withNoArgs();
+		Functions\expect( 'sg_cachepress_purge_cache' )->once()->with( 'https://example.com/' );
 
 		( new SgOptimizer() )->purge_urls( [ 'https://example.com/a' ] );
 	}
 
 	public function testQueryOnTheHomePagePurgesEverything() {
 		$this->enable( [ 'siteground_optimizer_enable_cache' ] );
-		Functions\expect( 'sg_cachepress_purge_cache' )->once()->withNoArgs();
+		Functions\expect( 'sg_cachepress_purge_cache' )->once()->with( 'https://example.com/' );
 
 		( new SgOptimizer() )->purge_urls( [ 'https://example.com/?b=1' ] );
 	}

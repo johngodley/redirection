@@ -50,6 +50,22 @@ class CacheEdgeTest extends TestCase {
 		];
 	}
 
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function testBreezeCoversCloudflareOnlyWhenItClearsIt() {
+		require __DIR__ . '/provider/stub-breeze.php';
+		$_SERVER['HTTP_CF_RAY'] = 'x';
+
+		$this->assertSame( [ 'cloudflare' ], $this->uncovered_ids( [ 'breeze' ] ) );
+
+		Breeze_CloudFlare_Helper::$enabled = true;
+
+		$this->assertSame( [], $this->uncovered_ids( [ 'breeze' ] ) );
+		$this->assertSame( [ 'cloudflare' ], $this->uncovered_ids() );
+	}
+
 	public function testAdapterCoversLayer() {
 		$_SERVER['HTTP_CF_RAY'] = 'x';
 		$_SERVER['HTTP_X_VARNISH'] = 'x';

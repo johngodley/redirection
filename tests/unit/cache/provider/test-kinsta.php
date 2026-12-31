@@ -41,6 +41,7 @@ class CacheProviderKinstaTest extends TestCase {
 		Functions\when( 'Kinsta\KMP\is_autopurge_enabled' )->justReturn( false );
 
 		$this->assertFalse( ( new Kinsta() )->is_active() );
+		$this->assertTrue( ( new Kinsta() )->is_purge_disabled() );
 	}
 
 	public function testPurgesOnlyThePageCache() {

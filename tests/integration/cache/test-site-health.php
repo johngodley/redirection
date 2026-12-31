@@ -37,6 +37,23 @@ class CacheSiteHealthTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'turned off', $result['description'] );
 	}
 
+	public function testCacheWithPurgingDisabledIsNotReportedAsCleared() {
+		Registry::set_providers(
+			[
+				new class( 'fake', false ) extends Redirection_Cache_Fake_Provider {
+					public function is_purge_disabled(): bool {
+						return true;
+					}
+				},
+			]
+		);
+
+		$result = ( new SiteHealth() )->test_caches();
+
+		$this->assertSame( 'Some caches may need to be cleared by hand', $result['label'] );
+		$this->assertStringContainsString( 'turned off for', $result['description'] );
+	}
+
 	public function testUnclearableLayerIsNotAProblemToFix() {
 		$_SERVER['HTTP_CF_RAY'] = 'x';
 
