@@ -216,7 +216,10 @@ function UrlOptions( props: UrlOptionsProps ) {
 				&nbsp;
 				<label htmlFor="url-options-cache-purge">
 					<span className="sub">
-						{ __( 'Ask caching plugins to clear their caches when redirects change.', 'redirection' ) }
+						{ __(
+							'(beta) Ask caching plugins to clear their caches when redirects change.',
+							'redirection'
+						) }
 					</span>
 				</label>
 				<CacheEnvironmentList caches={ settings.caches } />

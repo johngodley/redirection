@@ -7,10 +7,10 @@ class CachePurgeSettingTest extends WP_UnitTestCase {
 		delete_option( 'redirection_options' );
 	}
 
-	public function testDefaultsToOn() {
+	public function testDefaultsToOff() {
 		$options = red_get_options();
 
-		$this->assertTrue( $options['cache_purge'] );
+		$this->assertFalse( $options['cache_purge'] );
 	}
 
 	public function testCanBeTurnedOff() {

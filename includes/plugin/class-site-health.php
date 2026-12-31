@@ -35,10 +35,9 @@ class SiteHealth {
 	public function test_caches(): array {
 		$environment = Report::get_environment();
 		$settings = Settings::get();
-		$disabled = ! $settings['cache_purge'] && count( $environment['detected'] ) > 0;
 		$text = [];
 
-		if ( $disabled ) {
+		if ( ! $settings['cache_purge'] && count( $environment['detected'] ) > 0 ) {
 			$text[] = __( 'Clearing third-party caches is turned off in Redirection’s options.', 'redirection' );
 		}
 
@@ -47,9 +46,7 @@ class SiteHealth {
 			$text[] = $layer['name'] . ': ' . $layer['advice'];
 		}
 
-		if ( $disabled ) {
-			$label = __( 'Some caches may show old redirects', 'redirection' );
-		} elseif ( count( $text ) > 0 ) {
+		if ( count( $text ) > 0 ) {
 			$label = __( 'Some caches may need to be cleared by hand', 'redirection' );
 		} else {
 			$label = __( 'Redirect changes reach your caches', 'redirection' );
@@ -58,7 +55,8 @@ class SiteHealth {
 
 		return [
 			'label' => $label,
-			'status' => $disabled ? 'recommended' : 'good',
+			// Clearing is off by default while in beta, so having it off isn't something to fix
+			'status' => 'good',
 			'badge' => [
 				'label' => __( 'Performance', 'redirection' ),
 				'color' => 'blue',

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { getCacheNotice } from './cache-notice';
 
 const report = { caches: [], layers: [], urls: [], full: false };

@@ -23,7 +23,7 @@ class CacheSiteHealthTest extends WP_UnitTestCase {
 		$this->assertSame( 'good', ( new SiteHealth() )->test_caches()['status'] );
 	}
 
-	public function testDetectedCacheWithPurgingOffIsRecommended() {
+	public function testDetectedCacheWithPurgingOffIsMentionedButNotAProblem() {
 		Registry::set_providers(
 			[
 				new Redirection_Cache_Fake_Provider( 'fake' ),
@@ -31,7 +31,10 @@ class CacheSiteHealthTest extends WP_UnitTestCase {
 		);
 		red_set_options( [ 'cache_purge' => false ] );
 
-		$this->assertSame( 'recommended', ( new SiteHealth() )->test_caches()['status'] );
+		$result = ( new SiteHealth() )->test_caches();
+
+		$this->assertSame( 'good', $result['status'] );
+		$this->assertStringContainsString( 'turned off', $result['description'] );
 	}
 
 	public function testUnclearableLayerIsNotAProblemToFix() {
