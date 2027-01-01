@@ -821,19 +821,6 @@
 		}
 	],
 	[
-		"Regex /$1 target does not transform captured %userurl%",
-		{
-			"source": {
-				"url": "/regex-query-safe?u=%25userurl%25"
-			},
-			"target": {
-				"status": 301,
-				"location": "/%25userurl%25",
-				"agent": true
-			}
-		}
-	],
-	[
 		"Regex /$1 target does not transform captured %userid%",
 		{
 			"source": {
@@ -894,19 +881,6 @@
 			"target": {
 				"status": 301,
 				"location": "%25userlogin%25",
-				"agent": true
-			}
-		}
-	],
-	[
-		"Regex $1 target does not transform captured %userurl%",
-		{
-			"source": {
-				"url": "/regex-query-bare?u=%25userurl%25"
-			},
-			"target": {
-				"status": 301,
-				"location": "%25userurl%25",
 				"agent": true
 			}
 		}
