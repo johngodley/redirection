@@ -9,6 +9,7 @@ export * from './schemas/table';
 export * from './schemas/redirect';
 export * from './schemas/group';
 export * from './schemas/settings';
+export * from './schemas/cache';
 export * from './schemas/log';
 export * from './schemas/io';
 

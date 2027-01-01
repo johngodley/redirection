@@ -29,6 +29,7 @@ export function useSettings( options?: Omit< UseQueryOptions< Settings >, 'query
 					postTypes: ( response as any )?.post_types || settings.postTypes,
 					installed: ( response as any )?.installed || settings.installed,
 					warning: ( response as any )?.warning || settings.warning,
+					caches: ( response as any )?.caches,
 				};
 
 				try {

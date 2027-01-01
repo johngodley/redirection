@@ -15,6 +15,7 @@ use Redirection\Request\Request;
 use Redirection\Core\Fixer;
 use Redirection\Core\Capabilities;
 use Redirection\Settings\Settings;
+use Redirection\Cache\Invalidator;
 use Redirection\Cache\Listener;
 use WP_Error;
 
@@ -70,6 +71,7 @@ class Admin {
 		);
 		add_action( 'redirection_redirect_updated', [ $this, 'set_default_group' ], 10, 2 );
 		Listener::init();
+		SiteHealth::init();
 
 		if ( defined( 'REDIRECTION_FLYING_SOLO' ) && REDIRECTION_FLYING_SOLO ) {
 			add_filter( 'script_loader_src', [ $this, 'flying_solo' ], 10, 2 );
@@ -105,6 +107,7 @@ class Admin {
 		Database::apply_to_sites(
 			function () {
 				Flusher::clear();
+				wp_unschedule_hook( Invalidator::HOOK );
 			}
 		);
 	}

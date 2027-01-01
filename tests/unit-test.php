@@ -4,6 +4,9 @@ use PHPUnit\Framework\TestCase as BaseTestCase;
 use Brain\Monkey;
 
 abstract class TestCase extends BaseTestCase {
+	// Count Brain Monkey expectations as assertions
+	use \Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+
 	protected function setUp(): void {
 		parent::setUp();
 		Monkey\setUp();

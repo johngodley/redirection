@@ -117,11 +117,11 @@ paths:
               $ref: '#/components/schemas/RedirectWriteRequest'
       responses:
         '200':
-          description: Redirect list
+          description: Updated redirect
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RedirectListResponse'
+                $ref: '#/components/schemas/RedirectItemResponse'
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -1217,6 +1217,58 @@ components:
             $ref: '#/components/schemas/Redirect'
         total:
           type: integer
+        cache:
+          description: Only returned when redirects are created or changed
+          allOf:
+            - $ref: '#/components/schemas/CacheReport'
+
+    RedirectItemResponse:
+      type: object
+      properties:
+        item:
+          $ref: '#/components/schemas/Redirect'
+        cache:
+          $ref: '#/components/schemas/CacheReport'
+
+    CacheName:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+
+    CacheLayer:
+      type: object
+      description: A CDN or proxy cache that Redirection does not clear
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        advice:
+          type: string
+
+    CacheReport:
+      type: object
+      nullable: true
+      description: The cache flush scheduled by this request. Null if nothing was scheduled, or the user cannot manage redirects.
+      properties:
+        caches:
+          type: array
+          items:
+            $ref: '#/components/schemas/CacheName'
+        layers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CacheLayer'
+        urls:
+          type: array
+          description: URLs to be flushed. Empty when everything is flushed.
+          items:
+            type: string
+        full:
+          type: boolean
 
     GroupWriteRequest:
       type: object
@@ -1369,6 +1421,22 @@ components:
           type: array
           items:
             type: string
+        caches:
+          type: object
+          properties:
+            detected:
+              type: array
+              items:
+                $ref: '#/components/schemas/CacheName'
+            disabled:
+              type: array
+              description: Names of caches that are present, but have purging turned off.
+              items:
+                type: string
+            layers:
+              type: array
+              items:
+                $ref: '#/components/schemas/CacheLayer'
 
     ImportPreviewItem:
       type: object

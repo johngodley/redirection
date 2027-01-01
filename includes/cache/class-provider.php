@@ -22,23 +22,23 @@ abstract class Provider {
 	abstract public function is_active(): bool;
 
 	/**
-	 * Purge all cached content.
+	 * Check whether the cache is present, but has been told not to purge.
 	 */
-	abstract public function purge_all(): bool;
-
-	/**
-	 * Check whether individual URLs can be purged.
-	 */
-	public function supports_url_purge(): bool {
+	public function is_purge_disabled(): bool {
 		return false;
 	}
 
 	/**
-	 * Purge specific URLs.
+	 * Purge all cached content.
+	 */
+	abstract public function purge_all(): void;
+
+	/**
+	 * Purge specific URLs. Caches that can't do this purge everything.
 	 *
 	 * @param string[] $urls Absolute URLs.
 	 */
-	public function purge_urls( array $urls ): bool {
-		return false;
+	public function purge_urls( array $urls ): void {
+		$this->purge_all();
 	}
 }

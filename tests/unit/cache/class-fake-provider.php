@@ -18,14 +18,12 @@ class Redirection_Cache_Fake_Provider extends Provider {
 	private $active;
 	private $url_purge;
 	private $throws;
-	private $succeeds;
 
-	public function __construct( string $id, bool $active = true, bool $url_purge = true, bool $throws = false, bool $succeeds = true ) {
+	public function __construct( string $id, bool $active = true, bool $url_purge = true, bool $throws = false ) {
 		$this->id = $id;
 		$this->active = $active;
 		$this->url_purge = $url_purge;
 		$this->throws = $throws;
-		$this->succeeds = $succeeds;
 	}
 
 	public function get_id(): string {
@@ -40,27 +38,25 @@ class Redirection_Cache_Fake_Provider extends Provider {
 		return $this->active;
 	}
 
-	public function supports_url_purge(): bool {
-		return $this->url_purge;
-	}
+	public function purge_urls( array $urls ): void {
+		if ( ! $this->url_purge ) {
+			parent::purge_urls( $urls );
 
-	public function purge_urls( array $urls ): bool {
+			return;
+		}
+
 		if ( $this->throws ) {
 			throw new \RuntimeException( 'boom' );
 		}
 
 		$this->purged_urls = $urls;
-
-		return $this->succeeds;
 	}
 
-	public function purge_all(): bool {
+	public function purge_all(): void {
 		if ( $this->throws ) {
 			throw new \RuntimeException( 'boom' );
 		}
 
 		$this->purged_all = true;
-
-		return $this->succeeds;
 	}
 }

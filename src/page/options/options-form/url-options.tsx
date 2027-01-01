@@ -2,6 +2,8 @@ import { __ } from '@wordpress/i18n';
 import { TableRow } from 'component/form-table';
 import { Select, createInterpolateElement } from '@wp-plugin-components';
 import UrlMonitoring from './url-monitor';
+import CacheEnvironmentList from './cache-environment';
+import type { CacheEnvironment } from 'types';
 
 interface Option {
 	value: number | string;
@@ -15,6 +17,8 @@ interface Settings {
 	auto_target: string;
 	redirect_cache: number;
 	cache_key: number | boolean;
+	cache_purge: boolean;
+	caches?: CacheEnvironment | undefined;
 	associated_redirect: string;
 	monitor_post: number;
 	monitor_types: string[];
@@ -52,7 +56,7 @@ const expireTimes = (): Option[] => [
 
 function UrlOptions( props: UrlOptionsProps ) {
 	const { settings, onChange, getLink, groups, postTypes } = props;
-	const { flag_case, flag_trailing, flag_query, auto_target, redirect_cache, cache_key } = settings;
+	const { flag_case, flag_trailing, flag_query, auto_target, redirect_cache, cache_key, cache_purge } = settings;
 
 	return (
 		<>
@@ -200,6 +204,25 @@ function UrlOptions( props: UrlOptionsProps ) {
 						) }
 					</span>
 				</label>
+			</TableRow>
+			<TableRow title={ __( 'Third-party Caches', 'redirection' ) } url={ getLink( 'options', 'cache' ) }>
+				<input
+					id="url-options-cache-purge"
+					type="checkbox"
+					name="cache_purge"
+					onChange={ onChange }
+					checked={ !! cache_purge }
+				/>
+				&nbsp;
+				<label htmlFor="url-options-cache-purge">
+					<span className="sub">
+						{ __(
+							'(beta) Ask caching plugins to clear their caches when redirects change.',
+							'redirection'
+						) }
+					</span>
+				</label>
+				<CacheEnvironmentList caches={ settings.caches } />
 			</TableRow>
 		</>
 	);

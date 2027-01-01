@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CacheEnvironmentSchema } from './cache';
 
 /**
  * Plugin settings schema
@@ -16,6 +17,8 @@ export const SettingsSchema = z
 		monitor_types: z.array( z.string() ).optional(),
 		associated_redirect: z.string().optional(),
 		redirect_cache: z.number().int().optional(),
+		cache_purge: z.boolean().optional(),
+		caches: CacheEnvironmentSchema.optional(),
 		rest_api: z.number().int().optional(),
 		https: z.boolean().optional(),
 		headers: z.array( z.unknown() ).optional(),

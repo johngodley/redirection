@@ -257,4 +257,6 @@ add_action( 'rest_api_init', 'red_start_rest' );
 // These only run on WordPress 6.9+, and only when something uses abilities
 add_action( 'wp_abilities_api_categories_init', [ Redirection\Ability\Registry::class, 'register_category' ] );
 add_action( 'wp_abilities_api_init', [ Redirection\Ability\Registry::class, 'register' ] );
+// Cron requests don't load the admin side, so this is registered for every request
+add_action( Redirection\Cache\Invalidator::HOOK, [ Redirection\Cache\Invalidator::class, 'run' ] );
 add_action( 'init', 'redirection_locale' );

@@ -5,9 +5,14 @@ namespace Redirection\Cache;
 use Redirection\Settings\Settings;
 
 /**
- * Queue and dispatch cache invalidations.
+ * Queue cache invalidations, and purge them in the background through WP-Cron.
  */
 class Invalidator {
+	/**
+	 * Cron hook that runs a purge.
+	 */
+	const HOOK = 'redirection_cache_purge';
+
 	/**
 	 * Maximum URLs before a full purge.
 	 */
@@ -169,10 +174,14 @@ class Invalidator {
 		return ! empty( $settings['cache_purge'] );
 	}
 
-	/** @return Result[] */
-	public function flush(): array {
+	/**
+	 * Schedule a purge of anything queued. Nothing waits for it, unless it can't be scheduled, when it happens now.
+	 *
+	 * @return array{urls: string[], full: bool}|null What was scheduled, or null if nothing was.
+	 */
+	public function dispatch(): ?array {
 		if ( ! $this->queued ) {
-			return [];
+			return null;
 		}
 
 		$urls = array_values( $this->urls );
@@ -183,44 +192,84 @@ class Invalidator {
 		$this->queued = false;
 
 		if ( ! $this->is_enabled() ) {
-			return [];
+			return null;
 		}
 
-		$results = [];
-
-		try {
-			foreach ( Registry::get_active() as $provider ) {
-				$results[] = $this->purge( $provider, $urls, $full );
-			}
-		} catch ( \Throwable $e ) {
-			unset( $e );
+		if ( $full ) {
+			$urls = [];
 		}
 
 		try {
-			( new Generic() )->flush( $full ? [] : $urls, $full );
+			$scheduled = wp_schedule_single_event( time(), self::HOOK, [ $urls ], true );
+
+			// An identical pending event is refused, and will do the same work
+			$accepted = $scheduled === true || ( $scheduled instanceof \WP_Error && $scheduled->get_error_code() === 'duplicate_event' );
 		} catch ( \Throwable $e ) {
+			$accepted = false;
+		}
+
+		// Purge now rather than lose the change
+		if ( ! $accepted ) {
+			self::run( $urls );
+
+			return null;
+		}
+
+		try {
+			$this->start_cron();
+		} catch ( \Throwable $e ) {
+			// The event is scheduled, and will run with the next cron
 			unset( $e );
 		}
 
-		return $results;
+		return [
+			'urls' => $urls,
+			'full' => $full,
+		];
 	}
 
 	/**
-	 * @param string[] $urls URLs to purge.
+	 * Start WP-Cron now, rather than waiting for the next visitor. This doesn't wait for a response.
 	 */
-	private function purge( Provider $provider, array $urls, bool $full ): Result {
-		try {
-			if ( $full || ! $provider->supports_url_purge() ) {
-				return new Result( $provider, $provider->purge_all() ? Result::PURGED_ALL : Result::FAILED );
-			}
+	private function start_cron(): void {
+		// The site runs cron itself, or cron is started by redirecting the current page
+		if ( ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) || ( defined( 'ALTERNATE_WP_CRON' ) && ALTERNATE_WP_CRON ) ) {
+			return;
+		}
 
-			return new Result(
-				$provider,
-				$provider->purge_urls( $urls ) ? Result::PURGED_URLS : Result::FAILED,
-				$urls
-			);
+		spawn_cron();
+	}
+
+	/**
+	 * Purge the caches. Runs in the background.
+	 *
+	 * @param string[] $urls URLs to purge, or empty to purge everything.
+	 */
+	public static function run( array $urls = [] ): void {
+		$full = count( $urls ) === 0;
+
+		// The provider list is filtered by third parties, and failing to build it must not stop the generic flush
+		try {
+			foreach ( Registry::get_active() as $provider ) {
+				try {
+					if ( $full ) {
+						$provider->purge_all();
+					} else {
+						$provider->purge_urls( $urls );
+					}
+				} catch ( \Throwable $e ) {
+					// One cache failing must not stop the others
+					unset( $e );
+				}
+			}
 		} catch ( \Throwable $e ) {
-			return new Result( $provider, Result::FAILED );
+			unset( $e );
+		}
+
+		try {
+			( new Generic() )->flush( $urls, $full );
+		} catch ( \Throwable $e ) {
+			unset( $e );
 		}
 	}
 }

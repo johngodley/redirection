@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { RedirectSchema } from './redirect';
 import { GroupSchema } from './group';
+import { CacheReportSchema } from './cache';
 import { PaginatedResponseSchema } from './table';
 
 /**
@@ -35,7 +36,9 @@ export type ErrorResponse = z.infer< typeof ErrorResponseSchema >;
 /**
  * Redirect list response
  */
-export const RedirectListResponseSchema = PaginatedResponseSchema( RedirectSchema );
+export const RedirectListResponseSchema = PaginatedResponseSchema( RedirectSchema ).extend( {
+	cache: CacheReportSchema.nullish(),
+} );
 
 export type RedirectListResponse = z.infer< typeof RedirectListResponseSchema >;
 
@@ -44,6 +47,7 @@ export type RedirectListResponse = z.infer< typeof RedirectListResponseSchema >;
  */
 export const RedirectItemResponseSchema = z.object( {
 	item: RedirectSchema,
+	cache: CacheReportSchema.nullish(),
 } );
 
 export type RedirectItemResponse = z.infer< typeof RedirectItemResponseSchema >;

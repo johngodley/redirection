@@ -4,6 +4,10 @@ require_once PLUGIN_PATH . '/includes/cache/class-provider.php';
 require_once PLUGIN_PATH . '/includes/cache/class-registry.php';
 require_once __DIR__ . '/class-fake-provider.php';
 
+foreach ( glob( PLUGIN_PATH . '/includes/cache/provider/class-*.php' ) as $provider_file ) {
+	require_once $provider_file;
+}
+
 use Redirection\Cache\Registry;
 use Brain\Monkey\Functions;
 

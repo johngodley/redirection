@@ -41,6 +41,17 @@ class CacheListenerTest extends WP_UnitTestCase {
 		parent::tearDown();
 	}
 
+	/**
+	 * Schedule a purge, then run it as cron would.
+	 */
+	private function purge() {
+		$scheduled = Invalidator::init()->dispatch();
+
+		if ( $scheduled !== null ) {
+			Invalidator::run( $scheduled['urls'] );
+		}
+	}
+
 	private function make_redirect( $url = '/listener-test' ) {
 		return Red_Item::create(
 			[
@@ -55,14 +66,14 @@ class CacheListenerTest extends WP_UnitTestCase {
 	public function testCreatingARedirectQueuesItsUrl() {
 		$this->make_redirect( '/listener-test' );
 
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertContains( home_url( '/listener-test' ), $this->provider->purged_urls );
 	}
 
 	public function testUpdatingARedirectQueuesItsOldAndNewUrls() {
 		$redirect = $this->make_redirect( '/listener-old' );
-		Invalidator::init()->flush();
+		$this->purge();
 		$this->provider->purged_urls = null;
 
 		$redirect->update(
@@ -73,7 +84,7 @@ class CacheListenerTest extends WP_UnitTestCase {
 				'group_id' => $this->group->get_id(),
 			]
 		);
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertContains( home_url( '/listener-old' ), $this->provider->purged_urls );
 		$this->assertContains( home_url( '/listener-new' ), $this->provider->purged_urls );
@@ -91,12 +102,12 @@ class CacheListenerTest extends WP_UnitTestCase {
 			'match_data' => [ 'source' => [ $flag => $before ] ],
 		];
 		$redirect = Red_Item::create( $details );
-		Invalidator::init()->flush();
+		$this->purge();
 		$this->assertFalse( $this->provider->purged_all );
 
 		$details['match_data'] = [ 'source' => [ $flag => $after ] ];
 		$redirect->update( $details );
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertTrue( $this->provider->purged_all );
 	}
@@ -119,12 +130,12 @@ class CacheListenerTest extends WP_UnitTestCase {
 			'match_data' => [ 'source' => [ 'flag_case' => true, 'flag_query' => 'ignore' ] ],
 		];
 		$redirect = Red_Item::create( $details );
-		Invalidator::init()->flush();
+		$this->purge();
 		$this->provider->purged_urls = null;
 
 		$details['action_data'] = [ 'url' => '/after' ];
 		$redirect->update( $details );
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertFalse( $this->provider->purged_all );
 		$this->assertContains( home_url( '/listener-target' ), $this->provider->purged_urls );
@@ -141,7 +152,7 @@ class CacheListenerTest extends WP_UnitTestCase {
 				'regex' => true,
 			]
 		);
-		Invalidator::init()->flush();
+		$this->purge();
 		$this->provider->purged_all = false;
 		$this->provider->purged_urls = null;
 
@@ -153,7 +164,7 @@ class CacheListenerTest extends WP_UnitTestCase {
 				'group_id' => $this->group->get_id(),
 			]
 		);
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertTrue( $this->provider->purged_all );
 		$this->assertNull( $this->provider->purged_urls );
@@ -167,45 +178,48 @@ class CacheListenerTest extends WP_UnitTestCase {
 
 		do_action( 'shutdown' );
 
+		$this->assertNotFalse( wp_next_scheduled( Invalidator::HOOK, [ [ home_url( '/listener-shutdown' ), home_url( '/listener-shutdown/' ) ] ] ) );
+		Invalidator::run( [ home_url( '/listener-shutdown' ) ] );
+
 		$this->assertContains( home_url( '/listener-shutdown' ), $this->provider->purged_urls );
 	}
 
 	public function testDeletingARedirectQueuesItsUrl() {
 		$redirect = $this->make_redirect( '/listener-delete' );
-		Invalidator::init()->flush();
+		$this->purge();
 		$this->provider->purged_urls = null;
 
 		$redirect->delete();
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertContains( home_url( '/listener-delete' ), $this->provider->purged_urls );
 	}
 
 	public function testDisablingARedirectQueuesItsUrl() {
 		$redirect = $this->make_redirect( '/listener-disable' );
-		Invalidator::init()->flush();
+		$this->purge();
 		$this->provider->purged_urls = null;
 
 		$redirect->disable();
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertContains( home_url( '/listener-disable' ), $this->provider->purged_urls );
 	}
 
 	public function testDisablingByUrlQueuesItsUrl() {
 		$this->make_redirect( '/listener-matches' );
-		Invalidator::init()->flush();
+		$this->purge();
 		$this->provider->purged_urls = null;
 
 		Red_Item::disable_where_matches( '/listener-matches' );
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertContains( home_url( '/listener-matches' ), $this->provider->purged_urls );
 	}
 
 	public function testDisablingByUrlWithoutAMatchQueuesNothing() {
 		Red_Item::disable_where_matches( '/listener-no-match' );
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertNull( $this->provider->purged_urls );
 		$this->assertFalse( $this->provider->purged_all );
@@ -213,31 +227,31 @@ class CacheListenerTest extends WP_UnitTestCase {
 
 	public function testBulkDisableQueuesAFullPurge() {
 		$this->make_redirect( '/listener-bulk' );
-		Invalidator::init()->flush();
+		$this->purge();
 
 		Red_Item::set_status_all( 'disable', [] );
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertTrue( $this->provider->purged_all );
 	}
 
 	public function testBulkDeleteQueuesAFullPurge() {
 		$this->make_redirect( '/listener-bulk' );
-		Invalidator::init()->flush();
+		$this->purge();
 
 		Red_Item::delete_all( [] );
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertTrue( $this->provider->purged_all );
 	}
 
 	public function testBulkResetQueuesNothing() {
 		$this->make_redirect( '/listener-bulk' );
-		Invalidator::init()->flush();
+		$this->purge();
 		$this->provider->purged_urls = null;
 
 		Red_Item::reset_all( [] );
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertNull( $this->provider->purged_urls );
 		$this->assertFalse( $this->provider->purged_all );
@@ -254,7 +268,7 @@ class CacheListenerTest extends WP_UnitTestCase {
 			]
 		);
 
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertTrue( $this->provider->purged_all );
 		$this->assertNull( $this->provider->purged_urls );
@@ -271,7 +285,7 @@ class CacheListenerTest extends WP_UnitTestCase {
 			]
 		);
 
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertTrue( $this->provider->purged_all );
 		$this->assertNull( $this->provider->purged_urls );
@@ -280,7 +294,7 @@ class CacheListenerTest extends WP_UnitTestCase {
 	public function testGroupChangeQueuesAFullPurge() {
 		do_action( 'redirection_group_updated', 1 );
 
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertTrue( $this->provider->purged_all );
 	}
@@ -288,7 +302,7 @@ class CacheListenerTest extends WP_UnitTestCase {
 	public function testGroupDeleteQueuesAFullPurge() {
 		do_action( 'redirection_group_deleted', 1 );
 
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertTrue( $this->provider->purged_all );
 	}
@@ -296,12 +310,12 @@ class CacheListenerTest extends WP_UnitTestCase {
 	public function testChangingAGlobalMatchFlagQueuesAFullPurge() {
 		// Saving one flag resets the others, so start from a state where only this flag changes
 		red_set_options( [ 'flag_trailing' => false ] );
-		Invalidator::init()->flush();
+		$this->purge();
 		$this->provider->purged_all = false;
 
 		red_set_options( [ 'flag_trailing' => true ] );
 
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertTrue( $this->provider->purged_all );
 	}
@@ -309,7 +323,7 @@ class CacheListenerTest extends WP_UnitTestCase {
 	public function testChangingAnUnrelatedSettingQueuesNothing() {
 		red_set_options( [ 'expire_404' => 30 ] );
 
-		Invalidator::init()->flush();
+		$this->purge();
 
 		$this->assertFalse( $this->provider->purged_all );
 		$this->assertNull( $this->provider->purged_urls );

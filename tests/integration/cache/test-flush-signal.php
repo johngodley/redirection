@@ -36,6 +36,18 @@ class CacheFlushSignalTest extends WP_UnitTestCase {
 		parent::tearDown();
 	}
 
+	private function shutdown_and_run_cron() {
+		do_action( 'shutdown' );
+
+		foreach ( _get_cron_array() as $hooks ) {
+			foreach ( $hooks[ Invalidator::HOOK ] ?? [] as $event ) {
+				do_action_ref_array( Invalidator::HOOK, $event['args'] );
+			}
+		}
+
+		wp_unschedule_hook( Invalidator::HOOK );
+	}
+
 	private function make_redirect( $url ) {
 		return Red_Item::create(
 			[
@@ -52,7 +64,7 @@ class CacheFlushSignalTest extends WP_UnitTestCase {
 
 		$this->make_redirect( '/flush-signal-create' );
 
-		do_action( 'shutdown' );
+		$this->shutdown_and_run_cron();
 
 		$after = get_option( Generic::OPTION );
 
@@ -62,7 +74,7 @@ class CacheFlushSignalTest extends WP_UnitTestCase {
 	public function testUpdatingARedirectChangesTheFlushOption() {
 		$redirect = $this->make_redirect( '/flush-signal-update' );
 
-		do_action( 'shutdown' );
+		$this->shutdown_and_run_cron();
 
 		$before = get_option( Generic::OPTION );
 
@@ -75,7 +87,7 @@ class CacheFlushSignalTest extends WP_UnitTestCase {
 			]
 		);
 
-		do_action( 'shutdown' );
+		$this->shutdown_and_run_cron();
 
 		$after = get_option( Generic::OPTION );
 

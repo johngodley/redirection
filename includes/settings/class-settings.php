@@ -299,7 +299,7 @@ class Settings {
 			'aliases' => [],
 			'permalinks' => [],
 			'cache_key' => 0,
-			'cache_purge' => true,
+			'cache_purge' => false,
 			'plugin_update' => 'prompt',
 			'update_notice' => 0,
 		];
