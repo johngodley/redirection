@@ -249,12 +249,14 @@ class CacheInvalidatorTest extends TestCase {
 		$this->assertSame( [ 'redirection_flush' ], $written );
 	}
 
-	public function testRefusedScheduleIsNotReported() {
+	public function testRefusedScheduleIsPurgedNowAndNotReported() {
 		Functions\when( 'wp_schedule_single_event' )->justReturn( false );
-		$invalidator = $this->get_invalidator( [] );
+		$provider = new Redirection_Cache_Fake_Provider( 'fake' );
+		$invalidator = $this->get_invalidator( [ $provider ] );
 		$invalidator->queue_full();
 
 		$this->assertNull( $invalidator->dispatch() );
+		$this->assertTrue( $provider->purged_all );
 	}
 
 	public function testDispatchStartsCron() {

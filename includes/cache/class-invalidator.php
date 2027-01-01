@@ -175,7 +175,7 @@ class Invalidator {
 	}
 
 	/**
-	 * Schedule a purge of anything queued. Nothing waits for it.
+	 * Schedule a purge of anything queued. Nothing waits for it, unless it can't be scheduled, when it happens now.
 	 *
 	 * @return array{urls: string[], full: bool}|null What was scheduled, or null if nothing was.
 	 */
@@ -203,13 +203,23 @@ class Invalidator {
 			$scheduled = wp_schedule_single_event( time(), self::HOOK, [ $urls ], true );
 
 			// An identical pending event is refused, and will do the same work
-			if ( $scheduled !== true && ! ( $scheduled instanceof \WP_Error && $scheduled->get_error_code() === 'duplicate_event' ) ) {
-				return null;
-			}
+			$accepted = $scheduled === true || ( $scheduled instanceof \WP_Error && $scheduled->get_error_code() === 'duplicate_event' );
+		} catch ( \Throwable $e ) {
+			$accepted = false;
+		}
 
+		// Purge now rather than lose the change
+		if ( ! $accepted ) {
+			self::run( $urls );
+
+			return null;
+		}
+
+		try {
 			$this->start_cron();
 		} catch ( \Throwable $e ) {
-			return null;
+			// The event is scheduled, and will run with the next cron
+			unset( $e );
 		}
 
 		return [
