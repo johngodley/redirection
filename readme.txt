@@ -3,7 +3,7 @@ Contributors: johnny5
 Donate link: https://redirection.me/donation/
 Tags: redirect, htaccess, 301, 404, apache
 Tested up to: 7.2
-Stable tag: 5.10.1
+Stable tag: 5.11.0
 License: GPLv3
 
 Manage 301 redirects, track 404 errors, and improve your site. No knowledge of Apache or Nginx required.
@@ -184,9 +184,22 @@ The plugin works in a similar manner to how WordPress handles permalinks and sho
 = 5.7 =
 * Requires minimum PHP 7.4
 
+= 5.11 =
+* The old %userid% and %userlogin% tags no longer work: use [userid] and [userlogin]
+
 == Changelog ==
 
 A x.1 version increase introduces new or updated features and can be considered to contain 'breaking' changes. A x.x.1 increase is purely a bug fix and introduces no new features, and can be considered as containing no breaking changes.
+
+= 5.11.0 - 1st January 2027 =
+* Modernized code path now enabled
+* Add optional clearing of third-party caches when redirects change, with cache diagnostics (beta)
+* Add WordPress abilities for redirects, groups, and logs, for use by AI and automation tools (WordPress 6.9+)
+* Add a REST API endpoint to find the redirects that match a URL
+* Remove the old `%userid%` and `%userlogin%` tags. Use the `[userid]` and `[userlogin]` shortcodes instead
+* Fix IP address redirects not matching when IP logging is disabled or anonymised
+* Fix Apache .htaccess export of redirects with query parameters, referrers, or user agents
+* Fix Nginx export of regular expression, referrer, and user agent redirects
 
 = 5.10.1 - 17th September 2026 =
 * Fix loop when importing redirects during setup process
