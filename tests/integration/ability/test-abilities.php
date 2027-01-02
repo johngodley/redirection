@@ -330,6 +330,48 @@ class AbilitiesTest extends Redirection_Api_Test {
 		$this->assertSame( $before, $this->count_redirects() );
 	}
 
+	public function testInvalidIp() {
+		$redirect = [
+			'url' => '/ip',
+			'match_type' => 'ip',
+			'action_data' => [
+				'url_from' => '/allowed',
+				'url_notfrom' => '/denied',
+			],
+		];
+		$before = $this->count_redirects();
+
+		// A range, a hostname, a blank, and a valid address mixed with an invalid one
+		foreach ( [ [ '10.0.0.0/8' ], [ 'example.com' ], [ '' ], [ '10.0.0.1', '10.0.0.256' ] ] as $ips ) {
+			$redirect['action_data']['ip'] = $ips;
+			$result = $this->run_ability( 'create-redirect', $redirect );
+
+			$this->assertWPError( $result );
+			$this->assertSame( 'redirection_invalid_ip', $result->get_error_code() );
+		}
+
+		$this->assertSame( $before, $this->count_redirects() );
+
+		// Valid addresses are normalised and duplicates removed, as before
+		$redirect['action_data']['ip'] = [ ' 10.0.0.1 ', '10.0.0.1', '2001:DB8:0:0::1' ];
+		$item = $this->create( $redirect );
+
+		$this->assertSame( [ '10.0.0.1', '2001:db8::1' ], $item['action_data']['ip'] );
+
+		// A failed update keeps the existing list
+		$result = $this->run_ability(
+			'update-redirect',
+			[
+				'id' => $item['id'],
+				'action_data' => [ 'ip' => [ '10.0.0.0/8' ] ],
+			]
+		);
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'redirection_invalid_ip', $result->get_error_code() );
+		$this->assertSame( [ '10.0.0.1', '2001:db8::1' ], Redirect::get_by_id( $item['id'] )->to_json()['action_data']['ip'] );
+	}
+
 	public function testDelete() {
 		$item = $this->create(
 			[

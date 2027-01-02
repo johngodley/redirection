@@ -305,15 +305,9 @@ class Group {
 		// Delete the group
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}redirection_groups WHERE id=%d", $this->id ) );
 
-		if ( $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}redirection_groups" ) === 0 ) {
-			$wpdb->insert(
-				$wpdb->prefix . 'redirection_groups',
-				[
-					'name' => __( 'Redirections', 'redirection' ),
-					'module_id' => 1,
-					'position' => 0,
-				]
-			);
+		// There must always be a group to hold redirects. Note that get_var returns a string
+		if ( intval( $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}redirection_groups" ), 10 ) === 0 ) {
+			self::create( __( 'Redirections', 'redirection' ), 1 );
 		}
 
 		do_action( 'redirection_group_deleted', $id );

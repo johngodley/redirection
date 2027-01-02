@@ -31,7 +31,7 @@ class NginxTest extends WP_UnitTestCase {
 		$this->assertEquals( count( $lines ), 10 );
 		$this->assertEquals( '# Created by Redirection', trim( $lines[0] ) );
 		$this->assertEquals( 'server {', trim( $lines[4] ) );
-		$this->assertEquals( 'rewrite ^$  redirect;', trim( $lines[5] ) );
+		$this->assertEquals( 'rewrite ^$  permanent;', trim( $lines[5] ) );
 		$this->assertEquals( '}', trim( $lines[ count( $lines ) - 4 ] ) );
 		$this->assertEquals( '# End of Redirection', trim( $lines[ count( $lines ) - 2 ] ) );
 	}

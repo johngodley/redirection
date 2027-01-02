@@ -14,6 +14,7 @@ class Upgrade400 extends Upgrader {
 			'add_match_url_index' => 'Add match URL index',
 			'add_redirect_data_400' => 'Add column to store new flags',
 			'convert_existing_urls_400' => 'Convert existing URLs to new format',
+			'fix_redirect_codes_400' => 'Fix redirects without an HTTP code',
 		];
 	}
 
@@ -115,5 +116,15 @@ class Upgrade400 extends Upgrader {
 
 		// Any URL that is now empty becomes /
 		return $this->do_query( $wpdb, "UPDATE `{$wpdb->prefix}redirection_items` SET match_url='/' WHERE match_url=''" );
+	}
+
+	/**
+	 * Redirects created by 2.7.3 and earlier can have an HTTP code of 0
+	 *
+	 * @param \wpdb $wpdb
+	 * @return bool
+	 */
+	protected function fix_redirect_codes_400( $wpdb ) {
+		return $this->do_query( $wpdb, "UPDATE `{$wpdb->prefix}redirection_items` SET action_code=301 WHERE action_code=0 AND action_type IN ('url','random')" );
 	}
 }

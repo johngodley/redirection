@@ -4,6 +4,7 @@ namespace Redirection\Ability;
 
 use Redirection\Action\Action;
 use Redirection\Compare\Compare;
+use Redirection\Compare\Ip;
 use Redirection\Core\Capabilities;
 use Redirection\Group\Group;
 use Redirection\Redirect\Redirect as RedirectItem;
@@ -542,6 +543,11 @@ class Redirect extends Ability {
 		if ( $condition !== null && ! isset( $details['action_data'][ $condition ] ) ) {
 			/* translators: %s: name of the missing field */
 			return new WP_Error( 'redirection_missing_condition', sprintf( __( 'This match type needs action_data.%s.', 'redirection' ), $condition ) );
+		}
+
+		// The model would otherwise silently remove these
+		if ( $details['match_type'] === 'ip' && isset( $input['action_data']['ip'] ) && in_array( false, array_map( [ Ip::class, 'sanitize_single_ip' ], $input['action_data']['ip'] ), true ) ) {
+			return new WP_Error( 'redirection_invalid_ip', __( 'Invalid or unsupported IP address.', 'redirection' ) );
 		}
 
 		if ( ( $details['action_type'] === 'url' || $details['action_type'] === 'pass' ) && ! $this->has_target( $details['match_type'], $details['action_data'] ) ) {

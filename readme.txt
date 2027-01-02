@@ -3,7 +3,7 @@ Contributors: johnny5
 Donate link: https://redirection.me/donation/
 Tags: redirect, htaccess, 301, 404, apache
 Tested up to: 7.2
-Stable tag: 5.11.0
+Stable tag: 5.11.1
 License: GPLv3
 
 Manage 301 redirects, track 404 errors, and improve your site. No knowledge of Apache or Nginx required.
@@ -190,6 +190,11 @@ The plugin works in a similar manner to how WordPress handles permalinks and sho
 == Changelog ==
 
 A x.1 version increase introduces new or updated features and can be considered to contain 'breaking' changes. A x.x.1 increase is purely a bug fix and introduces no new features, and can be considered as containing no breaking changes.
+
+= 5.11.1 - 2nd January 2027 =
+* Fix `redirection-disable.txt` being ignored in the plugin folder
+* Fix the default group not being recreated after deleting the last group
+* Fix the redirect abilities accepting an invalid IP address and saving the redirect without it
 
 = 5.11.0 - 1st January 2027 =
 * Modernized code path now enabled
