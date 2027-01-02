@@ -92,7 +92,7 @@ function red_parse_domain_path( string $domain ): string {
  * @return boolean
  */
 function red_is_disabled(): bool {
-	return ( defined( 'REDIRECTION_DISABLE' ) && REDIRECTION_DISABLE ) || file_exists( dirname( __DIR__ ) . '/redirection-disable.txt' );
+	return ( defined( 'REDIRECTION_DISABLE' ) && REDIRECTION_DISABLE ) || file_exists( dirname( __DIR__, 2 ) . '/redirection-disable.txt' );
 }
 
 /**

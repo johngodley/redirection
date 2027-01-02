@@ -56,9 +56,9 @@ class Ip extends Compare {
 	 * Sanitize a single IP
 	 *
 	 * @param string $ip IP.
-	 * @return string|false
+	 * @return string|false The normalised IP, or false if it is invalid or unsupported.
 	 */
-	private function sanitize_single_ip( $ip ) {
+	public static function sanitize_single_ip( $ip ) {
 		$ip = @inet_pton( trim( sanitize_text_field( $ip ) ) );
 		if ( $ip !== false ) {
 			return @inet_ntop( $ip );  // Convert back to string
@@ -74,7 +74,7 @@ class Ip extends Compare {
 	 * @return string[]
 	 */
 	private function sanitize_ips( array $ips ) {
-		$ips = array_map( [ $this, 'sanitize_single_ip' ], $ips );
+		$ips = array_map( [ self::class, 'sanitize_single_ip' ], $ips );
 		$ips = array_unique( $ips );
 
 		return array_values(

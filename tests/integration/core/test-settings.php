@@ -1,6 +1,25 @@
 <?php
 
 class SettingsTest extends WP_UnitTestCase {
+	public function testDisableFileInPluginFolder() {
+		$file = dirname( REDIRECTION_FILE ) . '/redirection-disable.txt';
+
+		// Don't remove a file that we didn't create
+		if ( file_exists( $file ) ) {
+			$this->markTestSkipped( 'redirection-disable.txt already exists' );
+		}
+
+		$this->assertFalse( red_is_disabled() );
+
+		touch( $file );
+
+		try {
+			$this->assertTrue( red_is_disabled() );
+		} finally {
+			unlink( $file );
+		}
+	}
+
 	public function testGetDefaultOptions() {
 		delete_option( Red_Options::OPTION_KEY );
 

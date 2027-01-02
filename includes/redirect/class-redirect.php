@@ -339,6 +339,11 @@ class Redirect {
 		// @phpstan-ignore cast.useless
 		$this->regex = (bool) $this->regex;
 
+		// Redirects created by 2.7.3 and earlier can have no HTTP code, and `wp_redirect` dies if it isn't a 3xx
+		if ( ( $this->action_type === 'url' || $this->action_type === 'random' ) && ( $this->action_code < 300 || $this->action_code > 399 ) ) {
+			$this->action_code = 301;
+		}
+
 		$this->match = Compare::create( $this->match_type, $this->action_data );
 		$this->action = Action::create( $this->action_type, $this->action_code );
 
