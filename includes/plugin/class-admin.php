@@ -695,7 +695,7 @@ class Admin {
 				);
 				?>
 			</p>
-			<p><code><?php echo esc_html( plugin_dir_url( REDIRECTION_FILE ) . 'redirection.js?ver=' . rawurlencode( REDIRECTION_VERSION ) ); ?></code></p>
+			<p><code><?php echo esc_html( plugin_dir_url( REDIRECTION_FILE ) . 'build/redirection.js?ver=' . rawurlencode( REDIRECTION_VERSION ) ); ?></code></p>
 			<p><?php esc_html_e( 'Please note that Redirection requires the WordPress REST API to be enabled. If you have disabled this then you won\'t be able to use Redirection', 'redirection' ); ?></p>
 			<p>
 				<?php
@@ -745,6 +745,7 @@ class Admin {
 	<script>
 		var prevError = window.onerror;
 		var errors = [];
+		var failedScripts = [];
 		var timeout = 0;
 		var timer = setInterval( function() {
 			if ( isRedirectionLoaded() ) {
@@ -761,8 +762,10 @@ class Admin {
 		function showError() {
 			var errorText = "";
 
-			if ( errors.length > 0 ) {
-				errorText = "```\n" + errors.join( ',' ) + "\n```\n\n";
+			var report = errors.concat( failedScripts );
+
+			if ( report.length > 0 ) {
+				errorText = "```\n" + report.join( ',' ) + "\n```\n\n";
 			}
 
 			resetAll();
@@ -783,7 +786,17 @@ class Admin {
 		function resetAll() {
 			clearInterval( timer );
 			window.onerror = prevError;
+			window.removeEventListener( 'error', onScriptError, true );
 		}
+
+		// A script that fails to load doesn't reach window.onerror, and its error event doesn't bubble, so capture it
+		function onScriptError( event ) {
+			if ( event.target && event.target.tagName === 'SCRIPT' ) {
+				failedScripts.push( 'Failed to load ' + event.target.src );
+			}
+		}
+
+		window.addEventListener( 'error', onScriptError, true );
 
 		window.onerror = function( error, url, line ) {
 			console.error( error );

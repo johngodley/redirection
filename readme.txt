@@ -193,7 +193,6 @@ A x.1 version increase introduces new or updated features and can be considered 
 
 = 5.11.1 - 2nd January 2027 =
 * Fix `redirection-disable.txt` being ignored in the plugin folder
-* Fix redirects created by version 2.7.3 and earlier showing an error instead of redirecting
 * Fix the default group not being recreated after deleting the last group
 * Fix the redirect abilities accepting an invalid IP address and saving the redirect without it
 
